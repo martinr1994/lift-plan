@@ -92,7 +92,7 @@ small{display:block;margin-top:14px;font-weight:700}
       <h2 id="ot">Lift plan</h2>
       <p id="om">Right luffs the boom out, left brings it in. Up and down hoist. Space hooks on and releases. Five loads a shift, then it's on to the next site and the wind picks up. Never fly a load over a person: that's an incident. Bumps, hard landings and splashes are near misses and cost points.</p>
       <ul id="ol"></ul>
-      <div class="row"><button id="go">Start shift</button><button id="wfp">Practice wind farm</button><button id="mph" hidden>Two-PC dual lift</button></div>
+      <div class="row"><button id="go">Start shift</button><button id="wfp">Practice dual lifts</button><button id="mph" hidden>Two-PC dual lift</button><button id="mpa" hidden>Lift again (same room)</button></div>
     </div>
     <div class="ov" id="mp" hidden>
       <h2 id="mpt">Two-PC dual lift</h2>
@@ -218,15 +218,16 @@ const zPhase=()=>A.zone?tm%A.zone.per:0;
 const zOn=()=>!!A.zone&&zPhase()>=A.zone.on&&zPhase()<A.zone.off;
 const zSoon=()=>!!A.zone&&zPhase()>=A.zone.warn&&zPhase()<A.zone.on;
 function say(s,force){if(!force&&(s===lastSay||msgT>0))return;lastSay=s;msgT=1.6;$('rd').textContent=s}
-function hud(){const wf=A&&A.id=='wind';document.body.classList.toggle('wind',wf);$('hl').textContent='Shift '+lvl+(wf?' · rotor drop':' · load '+(done+1)+'/5');$('ha').textContent=A.name;$('hs').textContent='Score '+score;$('hi').textContent='Incidents '+inc+'/3';$('hb').textContent='Best '+best}
+function hud(){const wf=A&&A.id=='wind';document.body.classList.toggle('wind',wf);$('hl').textContent='Shift '+lvl+(wf?' · '+DL.short:' · load '+(done+1)+'/5');$('ha').textContent=A.name;$('hs').textContent='Score '+score;$('hi').textContent='Incidents '+inc+'/3';$('hb').textContent='Best '+best}
 function setArea(){A=AREAS[(lvl-1)%AREAS.length];BLD=A.tgt;PAD=A.pad;TRK=A.trk}
-function spawn(){if(A.id=='wind'){L={...LOADS['a full rotor'],n:'a full rotor',w:45,x:0,y:0,i0:inc};hooked=false;landed=true;t0=tm;windInit();say('Rotor drop. Full rotor, 45 t, hub at 80 m. Tail crane first: hook the bottom blade.',true);return}
+function spawn(){if(A.id=='wind'){const tan=DL.kind=='tandem';L={...LOADS['a full rotor'],n:tan?'the superstructure':'a full rotor',w:tan?DL.pw:DL.rt,x:0,y:0,i0:inc};hooked=false;landed=true;t0=tm;
+ if(tan){tanInit();say(DL.name+'. 51 t on two LTM 1230s. Take the weight together and keep it level.',true)}else{windInit();say(DL.name+'. Full rotor, '+DL.rt+' t. Tail crane first: hook the bottom blade.',true)}return}
  const n=A.loads[Math.floor(Math.random()*A.loads.length)],T=LOADS[n];
  const w=Math.round((T.w*(.85+Math.random()*.3)+(lvl-1)*.4)*10)/10;
  L={...T,n,w:Math.min(w,11),x:TRK.x+95,y:TRK.y-T.H,i0:inc};hooked=false;landed=true;t0=tm;
  say('Next one is '+n+', '+L.w+' t. Come on down to the truck.',true)}
-function newGame(){cut=null;practice=false;score=0;inc=0;lvl=1;done=0;tm=0;th=.8;rope=60;phi=0;dp=0;tipVx=0;cool=0;msgT=0;over=false;zoneT=-9;LOG=[];nRep=0;gw=0;rg={x:620,v:35,p:0};overW='';nmCool=0;setArea();conditions();tipX=tip().x;spawn();hud()}
-function end(title,msg){run=false;over=true;if(MP&&MP.role=='host'){MP.endT=title;MP.endM=msg;setTimeout(()=>{if(MP)MP.ref.child('st').set(mpState()).catch(()=>{})},0)}submitScore();if(score>best){best=score;try{localStorage.setItem('liftBest',best)}catch(e){}}hud();
+function newGame(){cut=null;practice=false;DL=LIFTS.capital;score=0;inc=0;lvl=1;done=0;tm=0;th=.8;rope=60;phi=0;dp=0;tipVx=0;cool=0;msgT=0;over=false;zoneT=-9;LOG=[];nRep=0;gw=0;rg={x:620,v:35,p:0};overW='';nmCool=0;setArea();conditions();tipX=tip().x;spawn();hud()}
+function end(title,msg){run=false;over=true;if(MP&&MP.role=='host'){MP.endT=title;MP.endM=msg;$('mpa').hidden=false;setTimeout(()=>{if(MP)MP.ref.child('st').set(mpState()).catch(()=>{})},0)}submitScore();if(score>best){best=score;try{localStorage.setItem('liftBest',best)}catch(e){}}hud();
  LOG.push({site:A.name,what:title+'. '+msg});$('rep').hidden=true;$('pre').hidden=true;$('li').hidden=true;$('sw').hidden=true;$('stop').hidden=true;
  $('ot').textContent=title;$('om').textContent=msg+' Final score '+score+'.';$('go').textContent='New shift';
  $('ol').className='log';$('ol').innerHTML='<li><b>Incident log</b></li>'+LOG.map((l,i)=>'<li>'+(i+1)+'. '+l.site+': '+esc(l.what)+(l.cause?' Cause: '+esc(l.cause)+'.':'')+'</li>').join('');
@@ -288,7 +289,7 @@ const hitLive=b=>A.live.some(g=>b.r>g.x&&b.l<g.x+g.w&&b.b>g.y);
 function backToTruck(){hooked=false;landed=true;phi=0;dp=0;L.x=TRK.x+95;L.y=TRK.y-L.H}
 function step(dt){
  if(cut){cut.t+=dt;if(cut.t>=CUT_LEN)finishCut();return}
- if(A.id=='wind'){stepWind(dt);return}
+ if(A.id=='wind'){if(DL.kind=='tandem')stepTan(dt);else stepWind(dt);return}
  tm+=dt;cool-=dt;nmCool-=dt;msgT-=dt;
  if(xzSet>0){xzSet-=dt;if(xzSet<=0){xzSet=0;xz=true;xzLabel();say('Exclusion zone is up. Workers will stay out of it.',true)}}
  const inZ=X=>(xz||xzSet>0)&&X>xzL-15&&X<xzR+15;if(inZ(rg.x)){const tgt=(rg.x-xzL<xzR-rg.x&&xzL-25>15)||xzR+25>985?xzL-25:xzR+25;const d=tgt-rg.x;rg.x+=Math.sign(d)*Math.min(Math.abs(d),90*dt);rg.p=.5}
@@ -360,16 +361,28 @@ function step(dt){
 }
 function o_say(){return['You just tapped the structure. The client is watching.','That was the truck. The driver is filming it.','Contact! Contact! That is a toolbox talk.'][Math.floor(tm)%3]}
 // wind farm rotor drop: 4 px per metre. Numbers from Borger lift studies (LTM 1650-8.1 T5YVEN luffing jib on the hub, LTM 1230-5.1 tailing).
-let W=null,practice=false;
-$('wfp').addEventListener('click',()=>{mpLeave();newGame();practice=true;lvl=2;setArea();conditions();spawn();hud();$('ol').className='';$('ov').hidden=true;prestart()});
+let W=null,Tn=null,practice=false;
+const LIFTS={
+ capital:{kind:'rotor',short:'Capital T13 rotor drop',name:'Vestas Capital WF, T13 full rotor drop',cl:'Vestas',wtg:'WTG T13 · HUB 80 m',ws:4,rt:45,fm:3.25,ft:.84,sm:.2,wl:9,
+  mn:'LTM 1650-8.1',ms:'650',mt:'LTM 1650 · 650 t',tn:'LTM 1230-5.1',tt:'LTM 1230 · TAIL',
+  cm:r=>Math.max(20,54.9-1.32*Math.max(0,r-24.7)),ct:r=>Math.min(34,11.2*Math.pow(30/Math.max(r,8),.6)),
+  cn:{main:'the 650 on the hub',tail:'the tail crane'},src:'Lift study AM26112D: 45 t rotor, LTM 1650 at 90.7% at 26 m, LTM 1230 tailing.'},
+ t94:{kind:'rotor',short:'CCWF T94 rotor drop',name:'Goldwind Clarke Creek, T94 rotor drop',cl:'Goldwind',wtg:'WTG T94 · GW 4.5 MW',ws:4.33,rt:111.5,fm:23.7,ft:1.98,sm:.1,wl:9,
+  mn:'SANY SCL10000',ms:'SANY',mt:'SANY SCL10000 · 1000 t',tn:'LTM 1230-5.1',tt:'LTM 1230 · TAIL',
+  cm:r=>Math.max(100,Math.min(230,209-6.68*(r-24))),ct:r=>Math.min(52,20.9*Math.pow(26/Math.max(r,8),.6)),
+  cn:{main:'the SANY on the hub',tail:'the tail crane'},src:'Lift study AM26583B: 111.5 t rotor, 135.2 t on the SANY (81% at 30.3 m, 64.7% at 24 m), LTM 1230 tailing.'},
+ sup:{kind:'tandem',short:'SANY superstructure tandem',name:'Goldwind Clarke Creek, SANY SCL10000 superstructure tandem lift',cl:'Goldwind',wl:9,pw:51,
+  mn:'LTM 1230-5.1',tn:'LTM 1230-5.1',cn:{main:'crane 2 (right)',tail:'crane 1 (left)'},src:'Lift study AM26588A: 51 t superstructure, two LTM 1230-5.1 at 10 m, 33.5 t each (55%).'}};
+let DL=LIFTS.capital;
+function startLift(id){newGame();practice=true;DL=LIFTS[id]||LIFTS.capital;lvl=2;setArea();conditions();spawn();hud();$('ol').className=''}
+$('wfp').addEventListener('click',()=>{mpLeave();liftPick('Practice a dual lift','Pick a lift. On one PC the arrow keys drive one crane and WASD drives the other.',id=>{startLift(id);$('mp').hidden=true;$('ov').hidden=true;prestart()})});
 const WS=4,WB=176,MPX=590,MPY=684,MBL=208,MBA=84*Math.PI/180,MJL=154,TPX=262,TPY=690,TBL=259,HUB0={x:486,y:410},STAND={x:490,w:56,y:714},CRAD={x:314,w:64,y:720};
 const mFoot=()=>({x:MPX-MBL*Math.cos(MBA),y:MPY-MBL*Math.sin(MBA)});
 function mTip(){const f=mFoot();return{x:f.x-MJL*Math.cos(W.mj),y:f.y-MJL*Math.sin(W.mj)}}
 function tTip(){return{x:TPX+TBL*Math.cos(W.tb),y:TPY-TBL*Math.sin(W.tb)}}
-const capM=r=>Math.max(20,54.9-1.32*Math.max(0,r-24.7));
-const capT=r=>Math.min(34,11.2*Math.pow(30/Math.max(r,8),.6));
+const capM=r=>DL.cm(r),capT=r=>DL.ct(r);
 function windInit(){W={mj:1,tb:50*Math.PI/180,tr:60,mr:60,bolted:true,tailOn:false,boltT:0,a:0,phi:0,dp:0,landed:false,hold:false,done:false,side:0,maxM:0,maxT:0,wind:6,lm:0,lt:0,hub:{...HUB0}};
- const f=mFoot();W.mj=Math.acos((f.x-HUB0.x)/MJL);W.mr=HUB0.y-mTip().y;W.rM=(MPX-HUB0.x)/WS;W.rT=(tTip().x-TPX)/WS;W.mLoad=3.25;W.tLoad=.84}
+ const f=mFoot();W.mj=Math.acos((f.x-HUB0.x)/MJL);W.mr=HUB0.y-mTip().y;W.rM=(MPX-HUB0.x)/DL.ws;W.rT=(tTip().x-TPX)/DL.ws;W.mLoad=DL.fm;W.tLoad=DL.ft}
 function stepWind(dt){tm+=dt;cool-=dt;nmCool-=dt;msgT-=dt;if(W.done)return;
  if(!hangry&&smokoLeft()<=0){hangry=true;say('Smoko came and went. Crew is hangry. Everything is slower now.',true)}
  const k=c=>KC[c]?1:0,sf=hangry?.65:1;
@@ -377,13 +390,13 @@ function stepWind(dt){tm+=dt;cool-=dt;nmCool-=dt;msgT-=dt;if(W.done)return;
  if(MP&&MP.role=='host'){const me=rawIn(),ot=MP.rin||{lr:0,ud:0},M=MP.mine=='main'?me:ot,Tl=MP.mine=='main'?ot:me;mL=-(M.lr|0)*sf;mH=(M.ud|0)*sf;tL=(Tl.lr|0)*sf;tH=(Tl.ud|0)*sf}
  const wind=Math.max(0,6.3+(lvl>2?.8:0)+2.4*Math.sin(tm*.29)+1.2*Math.sin(tm*1.07+2));W.wind=wind;gust=wind*7.2;
  const air=!W.bolted&&!W.landed,moving=mL||mH||tL||tH;
- if(air&&wind>9){if(!W.hold){W.hold=true;say('Wind is over 9 m/s. All stop. Hold it where it is.',true);msgT=2.5}else if(moving)nearMiss('You kept going over the wind limit. The lift study says 9 m/s, not "about 9".')}
- else if(W.hold){W.hold=false;say('Back under 9 m/s. Carry on, nice and slow.',true)}
- if(W.bolted){if((mL||mH)&&tm-(W.lk||-9)>2.5){W.lk=tm;say('The 650 is locked: the hub is still bolted on. Hook the tail crane (WASD) on the bottom blade tip first, then Space.',true);msgT=2.5}mL=mH=0;
-  if(W.tailOn&&(W.boltT+=dt)>2.5){W.bolted=false;say('Bolts are out. The 650 has the full rotor, 45 t. Lower away and tail it out.',true);msgT=2.5}}
+ if(air&&wind>DL.wl){if(!W.hold){W.hold=true;say('Wind is over '+DL.wl+' m/s. All stop. Hold it where it is.',true);msgT=2.5}else if(moving)nearMiss('You kept going over the wind limit. The lift study says '+DL.wl+' m/s, not "about '+DL.wl+'".')}
+ else if(W.hold){W.hold=false;say('Back under '+DL.wl+' m/s. Carry on, nice and slow.',true)}
+ if(W.bolted){if((mL||mH)&&tm-(W.lk||-9)>2.5){W.lk=tm;say('The '+DL.ms+' is locked: the hub is still bolted on. Hook the tail crane (WASD) on the bottom blade tip first, then Space.',true);msgT=2.5}mL=mH=0;
+  if(W.tailOn&&(W.boltT+=dt)>2.5){W.bolted=false;say('Bolts are out. The '+DL.ms+' has the full rotor, '+DL.rt+' t. Lower away and tail it out.',true);msgT=2.5}}
  if(W.landed)mL=mH=0;
- if(W.lm>100){if(mL>0)mL=0;say('LMI cut-out on the 650. Boom in, mate.')}
- if(W.lt>100){if(tL>0)tL=0;if(tH<0)tH=0;if(mH>0)mH=0;say('Tail crane LMI cut-out. Boom the tail in before the 650 lowers any more.')}
+ if(W.lm>100){if(mL>0)mL=0;say('LMI cut-out on the '+DL.ms+'. Boom in, mate.')}
+ if(W.lt>100){if(tL>0)tL=0;if(tH<0)tH=0;if(mH>0)mH=0;say('Tail crane LMI cut-out. Boom the tail in before the '+DL.ms+' lowers any more.')}
  W.mj=Math.max(.35,Math.min(1.35,W.mj-mL*.2*dt));W.tb=Math.max(.3,Math.min(1.43,W.tb-tL*.3*dt));
  const T=mTip(),TT=tTip();
  W.mr=Math.max(20,Math.min(GY-T.y,W.mr+mH*32*dt));W.tr=Math.max(8,Math.min(GY-TT.y,W.tr+tH*34*dt));
@@ -398,16 +411,16 @@ function stepWind(dt){tm+=dt;cool-=dt;nmCool-=dt;msgT-=dt;if(W.done)return;
   else{const na=Math.max(0,W.a-.12*dt);if(dT(na)<=W.tr)W.a=na}}
  else if(!W.tailOn&&!W.landed)W.a=Math.max(0,W.a-.3*dt);
  W.side=excess;
- if(excess>14){W.tr=dT(W.a);incident(W.bolted?'Tail crane heaved on the blade while the hub was still bolted on. That is how blades crack.':'The tail crane dragged the 650\'s hook off plumb. That is side-loading.');if(over)return}
+ if(excess>14){W.tr=dT(W.a);incident(W.bolted?'Tail crane heaved on the blade while the hub was still bolted on. That is how blades crack.':'The tail crane dragged the '+DL.ms+'\'s hook off plumb. That is side-loading.');if(over)return}
  else if(excess>5)say(W.bolted?'Easy on the tail. The hub is still bolted.':'Tail is pulling the hub off plumb. Ease off the tail.');
- const taut=W.tailOn&&dT(W.a)>=W.tr-2,s=taut&&!W.bolted&&!W.landed?.2*Math.sin(Math.min(W.a,Math.PI/2)):0;
- const rM=(MPX-T.x)/WS,rT=(TT.x-TPX)/WS,mLoad=W.landed||W.bolted?3.25:45*(1-s)+3.25,tLoad=45*s*1.2+.84;
+ const taut=W.tailOn&&dT(W.a)>=W.tr-2,s=taut&&!W.bolted&&!W.landed?DL.sm*Math.sin(Math.min(W.a,Math.PI/2)):0;
+ const rM=(MPX-T.x)/DL.ws,rT=(TT.x-TPX)/DL.ws,mLoad=W.landed||W.bolted?DL.fm:DL.rt*(1-s)+DL.fm,tLoad=DL.rt*s*1.2+DL.ft;
  W.rM=rM;W.rT=rT;W.mLoad=mLoad;W.tLoad=tLoad;W.lm=mLoad/capM(rM)*100;W.lt=tLoad/capT(rT)*100;lmi=W.lm;W.maxM=Math.max(W.maxM,W.lm);W.maxT=Math.max(W.maxT,W.lt);
- if(W.lm>118)return end('650 on its side','LMI hit '+Math.round(W.lm)+'% at '+rM.toFixed(1)+' m radius. The rotor is in the paddock and so is the 650.');
- if(W.lt>118)return end('Tail crane over','The 230 tried to hold '+tLoad.toFixed(1)+' t at '+rT.toFixed(1)+' m. It did not.');
- if(W.lm>92&&W.lm<=100)say('650 LMI at '+Math.round(W.lm)+'%. Easy.');
+ if(W.lm>118)return end('The '+DL.ms+' is on its side','LMI hit '+Math.round(W.lm)+'% at '+rM.toFixed(1)+' m radius. The rotor is in the paddock and so is the crane.');
+ if(W.lt>118)return end('Tail crane over','The tail crane tried to hold '+tLoad.toFixed(1)+' t at '+rT.toFixed(1)+' m. It did not.');
+ if(W.lm>92&&W.lm<=100)say(DL.ms+' LMI at '+Math.round(W.lm)+'%. Easy.');
  if(W.lt>92&&W.lt<=100)say('Tail LMI at '+Math.round(W.lt)+'%. Boom in on the tail.');
- {const f=mFoot();for(let i=0;i<=10;i++){const px=f.x+(T.x-f.x)*i/10,py=f.y+(T.y-f.y)*i/10;if(px>418&&px<482&&py>397&&py<423){W.mj=Math.min(1.35,W.mj+.12);incident('The luffing jib touched the nacelle. Vestas would like a word.');if(over)return;break}}}
+ {const f=mFoot();for(let i=0;i<=10;i++){const px=f.x+(T.x-f.x)*i/10,py=f.y+(T.y-f.y)*i/10;if(px>418&&px<482&&py>397&&py<423){W.mj=Math.min(1.35,W.mj+.12);incident('The jib touched the nacelle. '+DL.cl+' would like a word.');if(over)return;break}}}
  if(!W.bolted&&!W.landed){let tp=tipOf(W.a);const inC=p=>p.x>CRAD.x-CRAD.w/2&&p.x<CRAD.x+CRAD.w/2;
   if(inC(tp)&&tp.y>CRAD.y&&h.y<CRAD.y){W.a=Math.max(W.a,Math.acos(Math.max(-1,Math.min(1,(CRAD.y-h.y)/WB))));tp=tipOf(W.a)}
   const onC=inC(tp);
@@ -422,7 +435,7 @@ function windHook(){if(W.done)return;const TT=tTip(),h=W.hub,tp={x:h.x-WB*Math.s
  if(W.landed){W.tailOn=false;windDone();return}
  if(W.bolted){W.tailOn=false;W.boltT=0;say('Tail sling off.',true);return}
  say('Not while it is in the air. The tail stays on till the rotor is on the stands.',true)}
-function windDone(){W.done=true;if(practice){const sec=Math.round(tm-t0);practice=false;end('Rotor on the stands','Practice rotor drop done in '+sec+' s. Highest LMI: 650 at '+Math.round(W.maxM)+'%, tail at '+Math.round(W.maxT)+'%.');return}const sec=tm-t0,clean=W.maxM<=95&&W.maxT<=95,pts=600+Math.max(0,Math.round((180-sec)*3))+(clean?150:0);score+=pts;
+function windDone(){W.done=true;if(practice){const sec=Math.round(tm-t0);practice=false;end('Rotor on the stands','Practice '+DL.short+' done in '+sec+' s. Highest LMI: '+DL.ms+' at '+Math.round(W.maxM)+'%, tail at '+Math.round(W.maxT)+'%.');return}const sec=tm-t0,clean=W.maxM<=95&&W.maxT<=95,pts=600+Math.max(0,Math.round((180-sec)*3))+(clean?150:0);score+=pts;
  const left=Math.round(smokoLeft()),bon=left>0?left*3:0,perfect=shInc==0;score+=bon;submitScore();
  lvl++;done=0;setArea();conditions();zoneT=-9;hud();spawn();
  say('Rotor is on the stands. '+pts+' points'+(clean?', and both cranes stayed inside the lift study.':'.')+(bon?' Smoko bonus '+bon+'.':''),true);msgT=3;betweenShifts(perfect)}
@@ -440,7 +453,7 @@ function drawWind(){const T=mTip(),TT=tTip(),f=mFoot(),h=W.hub,a=W.a,tp={x:h.x-W
  R('#8a7a5c',0,GY,WW,WH-GY);R('#b9ae95',150,GY,640,6);
  x.fillStyle='#e4e8eb';x.beginPath();x.moveTo(415,GY);x.lineTo(445,GY);x.lineTo(437,423);x.lineTo(423,423);x.closePath();x.fill();x.strokeStyle='rgba(0,0,0,.2)';x.lineWidth=1;x.stroke();
  R('#eef1f3',418,397,62,26);x.strokeRect(418,397,62,26);R('#c9d3da',476,401,6,18);
- x.fillStyle='#333';x.font='700 11px Archivo';x.textAlign='center';x.fillText('WTG T13 · HUB 80 m',440,388);
+ x.fillStyle='#333';x.font='700 11px Archivo';x.textAlign='center';x.fillText(DL.wtg,440,388);
  R('#5c5c5c',STAND.x-STAND.w/2,STAND.y,STAND.w,16);R('#ffd400',STAND.x-STAND.w/2,STAND.y,STAND.w,4);R('#3f6fb3',CRAD.x-CRAD.w/2,CRAD.y,CRAD.w,10);
  x.fillStyle='#111';x.fillText('HUB STAND',STAND.x,GY+18);x.fillText('TIP CRADLE',CRAD.x,GY+18);
  R('#ffd400',TPX-95,GY-44,165,24);R('#e6b800',TPX+48,GY-62,26,18);R('#9ad',TPX+52,GY-58,18,12);x.fillStyle='#111';for(let i=0;i<5;i++){x.beginPath();x.arc(TPX-80+i*30,GY-12,11,0,7);x.fill()}
@@ -451,7 +464,7 @@ function drawWind(){const T=mTip(),TT=tTip(),f=mFoot(),h=W.hub,a=W.a,tp={x:h.x-W
  x.strokeStyle='#ffd400';x.lineWidth=14;x.beginPath();x.moveTo(MPX,MPY);x.lineTo(f.x,f.y);x.stroke();
  x.strokeStyle='#e6b800';x.lineWidth=7;x.beginPath();x.moveTo(f.x,f.y);x.lineTo(T.x,T.y);x.stroke();
  x.strokeStyle='#333';x.lineWidth=1;x.beginPath();x.moveTo(f.x,f.y);x.lineTo(f.x+4,f.y-30);x.lineTo(T.x,T.y);x.moveTo(f.x+4,f.y-30);x.lineTo(MPX+40,MPY-24);x.stroke();
- x.font='700 12px Archivo';x.textAlign='center';x.fillStyle='#111';const lab=c=>MP?(MP.mine==c?'YOU':'OTHER PC'):(c=='main'?'ARROWS':'WASD');x.fillText('LTM 1650 · 650 t · '+lab('main'),MPX+30,GY-74);x.fillText('LTM 1230 · TAIL · '+lab('tail'),TPX,GY-74);
+ x.font='700 12px Archivo';x.textAlign='center';x.fillStyle='#111';const lab=c=>MP?(MP.mine==c?'YOU':'OTHER PC'):(c=='main'?'ARROWS':'WASD');x.fillText(DL.mt+' · '+lab('main'),MPX+30,GY-74);x.fillText(DL.tt+' · '+lab('tail'),TPX,GY-74);
  if(W.bolted){x.fillStyle=W.lk&&tm-W.lk<2.5&&Math.floor(tm*4)%2?'#e3261b':'#111';x.fillText(W.tailOn?'HUB BOLTS COMING OUT…':'LOCKED TILL THE TAIL IS ON',MPX+30,GY-90)}
  x.strokeStyle='#222';x.lineWidth=2;x.beginPath();x.moveTo(T.x,T.y);x.lineTo(h.x,h.y-20);x.stroke();R('#e3261b',h.x-9,h.y-28,18,12);
  const hk=W.tailOn?tp:{x:TT.x,y:TT.y+W.tr};x.beginPath();x.moveTo(TT.x,TT.y);x.lineTo(hk.x,hk.y);x.stroke();if(!W.tailOn)R('#e3261b',hk.x-6,hk.y-4,12,9);
@@ -459,14 +472,93 @@ function drawWind(){const T=mTip(),TT=tTip(),f=mFoot(),h=W.hub,a=W.a,tp={x:h.x-W
  blade(h.x+nx,h.y+ny,se.x+nx,se.y+ny,5);blade(h.x-nx,h.y-ny,se.x-nx,se.y-ny,5);blade(h.x,h.y,tp.x,tp.y,8);
  x.fillStyle='#eef1f3';x.beginPath();x.arc(h.x,h.y,13,0,7);x.fill();x.stroke();
  if(W.tailOn){x.strokeStyle='#e3261b';x.lineWidth=3;x.beginPath();x.arc(tp.x,tp.y,5,0,7);x.stroke()}
- panel(70,'LTM 1650-8.1 · main on the hub',W.mLoad,capM(W.rM),W.rM,W.lm);panel(146,'LTM 1230-5.1 · tailing',W.tLoad,capT(W.rT),W.rT,W.lt);
- R('rgba(17,17,17,.85)',726,70,262,58);x.textAlign='left';x.fillStyle='#fff';x.font='700 13px Archivo';x.fillText('Wind '+W.wind.toFixed(1)+' m/s · limit 9.0',738,90);
- R('#333',738,102,238,12);R(W.wind<7.5?'#1aa34a':W.wind<9?'#f5a300':'#e3261b',738,102,Math.min(238,238*W.wind/13),12);R('#fff',738+238*9/13,98,2,20);
+ panel(70,DL.mn+' · main on the hub',W.mLoad,capM(W.rM),W.rM,W.lm);panel(146,DL.tn+' · tailing',W.tLoad,capT(W.rT),W.rT,W.lt);
+ R('rgba(17,17,17,.85)',726,70,262,58);x.textAlign='left';x.fillStyle='#fff';x.font='700 13px Archivo';x.fillText('Wind '+W.wind.toFixed(1)+' m/s · limit '+DL.wl.toFixed(1),738,90);
+ R('#333',738,102,238,12);R(W.wind<7.5?'#1aa34a':W.wind<9?'#f5a300':'#e3261b',738,102,Math.min(238,238*W.wind/13),12);R('#fff',738+238*DL.wl/13,98,2,20);
  const st=W.landed?'4. On the stands. Space takes the tail sling off.':W.bolted?(W.tailOn?'2. Techs are pulling the hub bolts…':'1. Tail crane (WASD): hook the bottom blade tip, then Space.'):'3. Lower on the 650 (arrows) and tail it out (WASD). Hub on the stand, tip in the cradle.';
  x.font='700 14px Archivo';const sw=x.measureText(st).width+24;R('rgba(17,17,17,.85)',500-sw/2,232,sw,28);x.fillStyle='#ffd400';x.textAlign='center';x.fillText(st,500,251);
  if(W.hold){x.fillStyle=Math.floor(tm*3)%2?'#e3261b':'#8b0000';x.font="400 34px 'Archivo Black',sans-serif";x.fillText('WIND HOLD',500,300)}
  if(W.side>5){x.fillStyle='#e3261b';x.font='700 14px Archivo';x.fillText('SIDE LOAD',h.x,h.y-40)}
  drawExtras()}
+// tandem lift: two LTM 1230-5.1 at 10 m lift the SANY SCL10000 superstructure (51 t) off the truck and set it on the carbody. 12 px per metre.
+const T2=12,LPX=262,RPX=598,TPY2=690,BL2=394,D2=96,LW2=112,LH2=42,SLG=60,DECK=694,CBY=710,CBX0=454,X0=430;
+const cap2=r=>Math.min(90,60.9*Math.pow(10/Math.max(r,5),1.1));
+function tanInit(){const a=Math.acos(120/BL2),ty=TPY2-BL2*Math.sin(a),rp=(DECK-LH2-SLG)-ty+7;
+ Tn={aL:a,aR:a,rpL:rp,rpR:rp,stg:0,tx:X0,cbx:-999,wind:5,hold:0,lL:0,lR:0,ldL:2.18,ldR:2.18,radL:10,radR:10,uL:0,uR:0,mis:0,tilt:0,done:0,maxL:0,maxR:0,maxT:0,seatMsg:0}}
+function tanGeom(){const tL={x:LPX+BL2*Math.cos(Tn.aL),y:TPY2-BL2*Math.sin(Tn.aL)},tR={x:RPX-BL2*Math.cos(Tn.aR),y:TPY2-BL2*Math.sin(Tn.aR)};
+ const HL={x:tL.x,y:tL.y+Tn.rpL},HR={x:tR.x,y:tR.y+Tn.rpR},cx=(HL.x+HR.x)/2;
+ const surf=X=>{let s=GY;if(X>Tn.tx-150&&X<Tn.tx+110)s=Math.min(s,DECK);if(X>Tn.cbx-95&&X<Tn.cbx+95)s=Math.min(s,CBY);return s};
+ const eL=cx-LW2/2+6,eR=cx+LW2/2-6;let yL=HL.y+SLG,yR=HR.y+SLG,restL=false,restR=false;
+ const sL=Math.min(surf(eL),surf(cx-D2/2))-LH2,sR=Math.min(surf(eR),surf(cx+D2/2))-LH2;
+ if(Tn.uL||yL>sL){if(yL>sL||Tn.uL){yL=sL;restL=true}}if(Tn.uR||yR>sR){if(yR>sR||Tn.uR){yR=sR;restR=true}}
+ const dy=Math.max(-D2*.45,Math.min(D2*.45,yR-yL)),t=Math.asin(dy/D2),my=(yL+yR)/2;
+ const PL={x:cx-D2/2*Math.cos(t),y:my-dy/2},PR={x:cx+D2/2*Math.cos(t),y:my+dy/2};
+ return{tL,tR,HL,HR,PL,PR,t,cx,restL,restR,mis:Math.abs((HR.x-HL.x)-D2*Math.cos(t)),bottom:Math.max(PL.y,PR.y)+LH2}}
+function stepTan(dt){tm+=dt;cool-=dt;nmCool-=dt;msgT-=dt;if(Tn.done)return;
+ if(!hangry&&smokoLeft()<=0){hangry=true;say('Smoko came and went. Crew is hangry. Everything is slower now.',true)}
+ const k=c=>KC[c]?1:0,sf=hangry?.65:1;
+ let mL=(k('ArrowLeft')-k('ArrowRight'))*sf,mH=(k('ArrowDown')-k('ArrowUp'))*sf,tL=(k('KeyD')-k('KeyA'))*sf,tH=(k('KeyS')-k('KeyW'))*sf;
+ if(MP&&MP.role=='host'){const me=rawIn(),ot=MP.rin||{lr:0,ud:0},M=MP.mine=='main'?me:ot,Tl=MP.mine=='main'?ot:me;mL=-(M.lr|0)*sf;mH=(M.ud|0)*sf;tL=(Tl.lr|0)*sf;tH=(Tl.ud|0)*sf}
+ let g=tanGeom();const air=!(g.restL&&g.restR),moving=mL||mH||tL||tH;
+ const wind=Math.max(0,6+2.4*Math.sin(tm*.29)+1.2*Math.sin(tm*1.07+2));Tn.wind=wind;gust=wind*7.2;
+ if(air&&wind>DL.wl){if(!Tn.hold){Tn.hold=1;say('Wind is over '+DL.wl+' m/s. All stop. Hold it where it is.',true);msgT=2.5}else if(moving)nearMiss('You kept going over the wind limit. Hold means hold.')}
+ else if(Tn.hold){Tn.hold=0;say('Back under '+DL.wl+' m/s. Carry on, together.',true)}
+ if(Tn.stg>=4){mL=tL=0;if(mH<0)mH=0;if(tH<0)tH=0}
+ if(Tn.lR>100){if(mL>0)mL=0;if(mH<0)mH=0;say('Crane 2 LMI cut-out. Boom in on crane 2.')}
+ if(Tn.lL>100){if(tL>0)tL=0;if(tH<0)tH=0;say('Crane 1 LMI cut-out. Boom in on crane 1.')}
+ {const oL=TPY2-BL2*Math.sin(Tn.aL),oR=TPY2-BL2*Math.sin(Tn.aR);Tn.aR=Math.max(.6,Math.min(1.45,Tn.aR-mL*.08*dt));Tn.aL=Math.max(.6,Math.min(1.45,Tn.aL-tL*.08*dt));
+  Tn.rpL+=oL-(TPY2-BL2*Math.sin(Tn.aL));Tn.rpR+=oR-(TPY2-BL2*Math.sin(Tn.aR))}
+ const tyL=TPY2-BL2*Math.sin(Tn.aL),tyR=TPY2-BL2*Math.sin(Tn.aR);
+ Tn.rpR=Math.max(20,Math.min(GY-tyR-SLG,Tn.rpR+mH*22*dt));Tn.rpL=Math.max(20,Math.min(GY-tyL-SLG,Tn.rpL+tH*22*dt));
+ if(Tn.stg==1){Tn.tx+=45*dt;if(Tn.tx>1180){Tn.stg=2;Tn.cbx=-220;say('Truck is out. The SANY carbody is tracking in underneath. Keep holding.',true);msgT=3}}
+ else if(Tn.stg==2){Tn.cbx=Math.min(CBX0,Tn.cbx+42*dt);if(Tn.cbx>=CBX0){Tn.stg=3;say('Carbody is in. Lower it onto the slew ring: level, and centred on the yellow ring.',true);msgT=3}}
+ g=tanGeom();const liftL=!g.restL,liftR=!g.restR;Tn.tilt=g.t;Tn.mis=g.mis;
+ if((Tn.stg==1||Tn.stg==2)&&(g.restL||g.restR)){Tn.rpL-=30;Tn.rpR-=30;incident(Tn.stg==1?'The load came down on the truck while it was driving out.':'The carbody tracked into the load.');if(over)return;g=tanGeom()}
+ let sL=0,sR=0;if(liftL&&liftR){sR=Math.max(.2,Math.min(.8,.5+2.2*g.t));sL=1-sR}else if(liftL)sL=.5;else if(liftR)sR=.5;
+ Tn.ldL=DL.pw*sL*1.2+2.18;Tn.ldR=DL.pw*sR*1.2+2.18;Tn.radL=(g.HL.x-LPX)/T2;Tn.radR=(RPX-g.HR.x)/T2;
+ Tn.lL=Tn.ldL/cap2(Tn.radL)*100;Tn.lR=Tn.ldR/cap2(Tn.radR)*100;lmi=Math.max(Tn.lL,Tn.lR);
+ Tn.maxL=Math.max(Tn.maxL,Tn.lL);Tn.maxR=Math.max(Tn.maxR,Tn.lR);if(liftL||liftR)Tn.maxT=Math.max(Tn.maxT,Math.abs(g.t));
+ if(Tn.lL>118)return end('Crane 1 is on its side','Crane 1 tried to hold '+Tn.ldL.toFixed(1)+' t at '+Tn.radL.toFixed(1)+' m. The superstructure went with it.');
+ if(Tn.lR>118)return end('Crane 2 is on its side','Crane 2 tried to hold '+Tn.ldR.toFixed(1)+' t at '+Tn.radR.toFixed(1)+' m. The superstructure went with it.');
+ if((liftL||liftR)&&Math.abs(g.t)>.14){const hy=Math.min(g.HL.y,g.HR.y)-10;Tn.rpL=hy-g.tL.y;Tn.rpR=hy-g.tR.y;incident('The superstructure went '+Math.round(Math.abs(g.t)*57.3)+'° out of level and slid in the slings. Tandem lifts go up together.');if(over)return}
+ else if((liftL||liftR)&&Math.abs(g.t)>.06)say(g.t>0?'Right end is low. Crane 2 up, or crane 1 down. Keep it level.':'Left end is low. Crane 1 up, or crane 2 down. Keep it level.');
+ if(g.mis>16){const want=g.HL.x+D2*Math.cos(g.t);Tn.aR=Math.acos(Math.max(-1,Math.min(1,(RPX-want)/BL2)));incident('The cranes pulled the load sideways in the slings. Side-loading both booms.');if(over)return}
+ else if(g.mis>6)say('Slings are off plumb. Luff together: when one booms out, the other booms in.');
+ if(Tn.lL>92&&Tn.lL<=100)say('Crane 1 LMI at '+Math.round(Tn.lL)+'%.');if(Tn.lR>92&&Tn.lR<=100)say('Crane 2 LMI at '+Math.round(Tn.lR)+'%.');
+ if(Tn.stg==0&&liftL&&liftR&&g.bottom<DECK-12){Tn.stg=1;say('Load is clear of the trailer. Hold it steady while the truck drives out.',true);msgT=3}
+ if(Tn.stg==3&&g.restL&&g.restR){const ok=Math.abs(g.cx-CBX0)<=8&&Math.abs(g.t)<.035&&g.bottom>=CBY-1;
+  if(ok){Tn.stg=4;say(MP?'Seated on the slew ring. Slack off and unhook: Space on each PC.':'Seated on the slew ring. Slack off and press Space to unhook both cranes.',true);msgT=3}
+  else if(tm-Tn.seatMsg>4){Tn.seatMsg=tm;say('Not seated right. Pick it up again and line it up over the yellow ring, level.',true)}}}
+function tanUnhook(w){if(!Tn||Tn.done)return;if(Tn.stg<4){say('Not until it is seated on the slew ring.',true);return}
+ if(w=='both'||w=='tail')Tn.uL=1;if(w=='both'||w=='main')Tn.uR=1;
+ if(Tn.uL&&Tn.uR){Tn.done=1;tanDone()}else say((Tn.uL?'Crane 1':'Crane 2')+' is off. Waiting on the other crane to unhook.',true)}
+function tanDone(){const sec=Math.round(tm-t0),msg='Superstructure seated in '+sec+' s. Highest LMI: crane 1 '+Math.round(Tn.maxL)+'%, crane 2 '+Math.round(Tn.maxR)+'% (study: 55% each). Most out of level: '+(Tn.maxT*57.3).toFixed(1)+'°.';
+ if(practice){practice=false;end('On the carbody',msg);return}score+=700;end('On the carbody',msg)}
+function drawTan(){const g=tanGeom(),lab=c=>MP?(MP.mine==c?'YOU':'OTHER PC'):(c=='main'?'ARROWS':'WASD');
+ const sk=x.createLinearGradient(0,0,0,GY);sk.addColorStop(0,'#6fa6d6');sk.addColorStop(1,'#d7e9f3');x.fillStyle=sk;x.fillRect(0,0,WW,WH);
+ x.fillStyle='#9bb07a';x.beginPath();x.moveTo(0,GY);x.quadraticCurveTo(250,GY-70,520,GY-20);x.quadraticCurveTo(800,GY-80,1000,GY-30);x.lineTo(1000,GY);x.closePath();x.fill();
+ farT(70,200,.6);farT(800,250,.7);farT(950,170,.55);R('#8a7a5c',0,GY,WW,WH-GY);R('#b9ae95',150,GY,700,6);
+ if(Tn.cbx>-400){const c=Tn.cbx;R('#3b3b3b',c-110,GY-18,220,18);R('#555',c-95,CBY,190,GY-18-CBY);R('#ffd400',c-36,CBY-3,72,4);x.fillStyle='#111';for(let i=0;i<9;i++){x.beginPath();x.arc(c-96+i*24,GY-9,6,0,7);x.fill()}
+  x.fillStyle='#111';x.font='700 11px Archivo';x.textAlign='center';x.fillText('SANY CARBODY',c,GY+18)}
+ {const tx=Tn.tx;R('#444',tx-150,DECK,260,10);R('#666',tx-150,DECK+10,260,6);R('#e3261b',tx+110,DECK-34,56,60);R('#9ad',tx+128,DECK-28,30,20);x.fillStyle='#111';for(const wx of[tx-120,tx-90,tx+40,tx+140])if(wx>-20&&wx<1020){x.beginPath();x.arc(wx,GY-10,10,0,7);x.fill()}}
+ for(const[px,dir,tp]of[[LPX,1,g.tL],[RPX,-1,g.tR]]){R('#ffd400',px-82*dir-(dir<0?0:0)-(dir>0?0:150),GY-44,150,24);x.fillStyle='#111';for(let i=0;i<5;i++){x.beginPath();x.arc(px-70*dir+i*28*dir,GY-12,10,0,7);x.fill()}
+  R('#ffd400',px-28,TPY2-12,56,20);R('#333',dir>0?px-46:px+26,TPY2-16,20,26);x.strokeStyle='#ffd400';x.lineWidth=11;x.beginPath();x.moveTo(px,TPY2);x.lineTo(tp.x,tp.y);x.stroke();x.strokeStyle='#e6b800';x.lineWidth=3;x.beginPath();x.moveTo(px,TPY2+4);x.lineTo(tp.x,tp.y+4);x.stroke()}
+ x.strokeStyle='#222';x.lineWidth=2;x.beginPath();x.moveTo(g.tL.x,g.tL.y);x.lineTo(g.HL.x,g.HL.y);x.moveTo(g.tR.x,g.tR.y);x.lineTo(g.HR.x,g.HR.y);x.stroke();
+ for(const[H,P,u]of[[g.HL,g.PL,Tn.uL],[g.HR,g.PR,Tn.uR]]){R('#e3261b',H.x-8,H.y-6,16,12);if(!u){x.strokeStyle=(H===g.HL?g.restL:g.restR)?'rgba(80,80,80,.5)':'#2a7de1';x.lineWidth=2;x.beginPath();x.moveTo(H.x,H.y+6);x.lineTo(P.x-8,P.y);x.moveTo(H.x,H.y+6);x.lineTo(P.x+8,P.y);x.stroke()}}
+ {const c=g.cx,cy=(g.PL.y+g.PR.y)/2+LH2/2;x.save();x.translate(c,cy);x.rotate(g.t);R('#d6a400',-LW2/2,-LH2/2,LW2,LH2);R('#333',-LW2/2+8,-LH2/2+6,30,14);R('#b98e00',-LW2/2,LH2/2-8,LW2,8);x.strokeStyle='rgba(0,0,0,.45)';x.lineWidth=2;x.strokeRect(-LW2/2,-LH2/2,LW2,LH2);
+  x.fillStyle='#111';x.font='700 11px Archivo';x.textAlign='center';x.fillText('SCL10000 · 51 t',8,6);x.restore()}
+ x.font='700 12px Archivo';x.textAlign='center';x.fillStyle='#111';x.fillText('CRANE 1 · LTM 1230 · '+lab('tail'),LPX-10,GY-58);x.fillText('CRANE 2 · LTM 1230 · '+lab('main'),RPX+10,GY-58);
+ panel(70,'Crane 1 · LTM 1230-5.1 (left)',Tn.ldL,cap2(Tn.radL),Tn.radL,Tn.lL);panel(146,'Crane 2 · LTM 1230-5.1 (right)',Tn.ldR,cap2(Tn.radR),Tn.radR,Tn.lR);
+ R('rgba(17,17,17,.85)',726,70,262,104);x.textAlign='left';x.fillStyle='#fff';x.font='700 13px Archivo';x.fillText('Wind '+Tn.wind.toFixed(1)+' m/s · limit '+DL.wl.toFixed(1),738,90);
+ R('#333',738,98,238,10);R(Tn.wind<7.5?'#1aa34a':Tn.wind<DL.wl?'#f5a300':'#e3261b',738,98,Math.min(238,238*Tn.wind/13),10);R('#fff',738+238*DL.wl/13,94,2,18);
+ const deg=Tn.tilt*57.3;x.fillStyle='#fff';x.fillText('Level '+(deg>=0?'+':'')+deg.toFixed(1)+'°  (limit 8°)',738,132);R('#333',738,140,238,10);R('#fff',738+119,136,2,18);
+ R(Math.abs(deg)<2?'#1aa34a':Math.abs(deg)<5?'#f5a300':'#e3261b',738+119+Math.max(-115,Math.min(115,deg*14))-4,140,8,10);
+ const st=['1. Take the weight together and lift it clear of the trailer, level.','2. Hold it steady. The truck is driving out.','3. Keep holding. The SANY carbody is tracking in.','4. Lower onto the yellow slew ring: level and centred.','5. Seated. Slack off and unhook (Space).'][Tn.stg]||'';
+ x.font='700 14px Archivo';const sw=x.measureText(st).width+24;R('rgba(17,17,17,.85)',500-sw/2,232,sw,28);x.fillStyle='#ffd400';x.textAlign='center';x.fillText(st,500,251);
+ if(Tn.hold){x.fillStyle=Math.floor(tm*3)%2?'#e3261b':'#8b0000';x.font="400 34px 'Archivo Black',sans-serif";x.fillText('WIND HOLD',500,300)}
+ if(Tn.mis>6){x.fillStyle='#e3261b';x.font='700 14px Archivo';x.fillText('SLINGS OFF PLUMB',g.cx,Math.min(g.HL.y,g.HR.y)-14)}
+ drawExtras()}
+
 const CUT_LEN=9.5;
 function zap(rail){for(const n in keys)keys[n]=0;cut={t:0,rail};overW='';
  say(rail?'CONTACT! 25 kV on the wiring. Stay in the cab, nobody go near it!':'CONTACT! Power line! Stay in the cab, nobody go near the crane!',true);msgT=3}
@@ -496,7 +588,7 @@ function drawCut(){const t=cut.t,rail=cut.rail;x.save();x.scale(2,2);
  R('rgba(17,17,17,.85)',0,344,500,36);x.fillStyle='#ffd400';x.font='700 14px Archivo,sans-serif';x.textAlign='center';x.fillText(cap,250,367);
  if(t>1){x.fillStyle='rgba(17,17,17,.7)';x.font='700 9px Archivo,sans-serif';x.textAlign='right';x.fillText('SPACE OR HOOK BUTTON TO SKIP',492,14)}
  x.restore()}
-function hook(){if(!run)return;if(MP&&MP.role=='guest'){if(MP.mine=='tail'){MP.out.hk=(MP.out.hk|0)+1;MP.ref.child('in').set(MP.out)}else say('The tail operator on the other PC puts the sling on.',true);return}if(cut){if(cut.t>1)cut.t=CUT_LEN;return}if(A.id=='wind'){if(MP&&MP.mine!='tail'){say('The tail operator on the other PC puts the sling on.',true);return}windHook();return}const T=tip(),hx=T.x+rope*Math.sin(phi),hy=T.y+rope*Math.cos(phi);
+function hook(){if(!run)return;if(MP&&MP.role=='guest'){if(DL.kind=='tandem'||MP.mine=='tail'){MP.out.hk=(MP.out.hk|0)+1;MP.ref.child('in').set(MP.out)}else say('The tail operator on the other PC puts the sling on.',true);return}if(cut){if(cut.t>1)cut.t=CUT_LEN;return}if(A.id=='wind'){if(DL.kind=='tandem'){tanUnhook(MP?MP.mine:'both');return}if(MP&&MP.mine!='tail'){say('The tail operator on the other PC puts the sling on.',true);return}windHook();return}const T=tip(),hx=T.x+rope*Math.sin(phi),hy=T.y+rope*Math.cos(phi);
  if(!hooked){if(Math.abs(hx-L.x)<26&&Math.abs(hy+12-L.y)<22){hooked=true;landed=true;prevB=L.y+L.H;say(L.say||'Hooked on. Take the weight, slow.',true)}else say('You need the hook right down on the load first.',true)}
  else if(landed){
   if(L.y+L.H===BLD.y&&L.x>PAD.x&&L.x<PAD.x+PAD.w){const sec=tm-t0,pts=100+Math.max(0,Math.round((45-sec)*3))+(lvl-1)*25;score+=pts;done++;submitSpeed(sec);
@@ -528,7 +620,7 @@ function drawTarget(){const b=BLD;
  const dm=dmPos();person(dm.x,dm.y,'#f77f00',Math.sin(tm*6)*6);if(overW=='dogman'){x.fillStyle='#e3261b';x.font='900 26px Archivo';x.textAlign='center';x.fillText('!',dm.x,dm.y-62)}}
 function draw(){
  if(L&&cut){drawCut();return}
- if(!L)return;if(A.id=='wind'&&W){drawWind();return}
+ if(!L)return;if(A.id=='wind'){if(DL.kind=='tandem'&&Tn){drawTan();return}if(DL.kind!='tandem'&&W){drawWind();return}}
  const g=x.createLinearGradient(0,0,0,GY);g.addColorStop(0,A.sky[0]);g.addColorStop(1,A.sky[1]);x.fillStyle=g;x.fillRect(0,0,WW,WH);
  x.fillStyle='rgba(255,255,255,.8)';for(const[cx,cy]of[[220,80],[640,60],[880,120]]){x.beginPath();x.ellipse(cx+(tm*(6+A.wind*.4)%1100)-100,cy,60,18,0,0,7);x.fill()}
  if(A.id=='tower'){x.fillStyle='rgba(60,80,100,.35)';for(const[bx,bh]of[[560,330],[620,420],[700,280],[800,380],[900,300]])x.fillRect(bx,GY-bh,60,bh)}
@@ -609,14 +701,14 @@ function drawExtras(){
  for(let i=1;i<=5;i++){const nx=bx+(bw-40)*i/5.2;R(i<=done?'#ffd400':'#777',nx-7,by+20,14,18)}
  x.fillStyle='#d9a441';x.beginPath();x.ellipse(bx+bw-18,by+29,16,10,0,0,7);x.fill();x.fillStyle='#8a5a2b';x.fillRect(bx+bw-30,by+29,24,5);
  x.fillStyle='#fff';x.font='700 13px Archivo';x.textAlign='left';
- x.fillText(left>0?'SMOKO IN '+Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0')+(A.id=='wind'?'   ·   rotor drop':'   ·   lifts '+done+'/5'):'SMOKO MISSED · CREW IS HANGRY',bx,by+14);
+ x.fillText(left>0?'SMOKO IN '+Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0')+(A.id=='wind'?'   ·   '+DL.short:'   ·   lifts '+done+'/5'):'SMOKO MISSED · CREW IS HANGRY',bx,by+14);
  x.textAlign='right';x.fillText((night?'NIGHT ':'')+(rain?'RAIN ':'')+(gw>.05?'TAGLINE '+Math.round(gw*100)+'%':''),bx+bw-44,by+14)}
 const extras={};
 function loop(t){if(!run)return;const dt=Math.min(.033,(t-last)/1000)||.016;last=t;step(dt);draw();mpTick(dt);if(run)requestAnimationFrame(loop)}
 const KM={ArrowLeft:'in',a:'in',ArrowRight:'out',d:'out',ArrowUp:'up',w:'up',ArrowDown:'down',s:'down'};
 addEventListener('keydown',e=>{if(e.target.tagName=='INPUT'){if(e.key=='Enter'&&e.target.id=='mpc')mpJoin();return}const n=KM[e.key]||KM[e.key.toLowerCase?.()];if(n){e.preventDefault();keys[n]=1}
  else if(/^[cxe]$/i.test(e.key)&&$('ov').hidden){const k=e.key.toLowerCase();k=='c'?cheers():k=='x'?stopBtn():xzToggle()}
- else if(e.key==' '||e.key=='Enter'){if(!$('pre').hidden||!$('rep').hidden||!$('li').hidden||!$('sw').hidden||!$('mp').hidden)return;e.preventDefault();if(!$('ov').hidden)$('go').click();else hook()}});
+ else if(e.key==' '||e.key=='Enter'){if(!$('pre').hidden||!$('rep').hidden||!$('li').hidden||!$('sw').hidden||!$('mp').hidden)return;e.preventDefault();if(!$('ov').hidden){if(!MP)$('go').click()}else hook()}});
 addEventListener('keyup',e=>{const n=KM[e.key]||KM[e.key.toLowerCase?.()];if(n)keys[n]=0});
 addEventListener('blur',()=>{for(const n in keys)keys[n]=0});
 const KC={},kc=e=>{const k=(e.key||'').toLowerCase();return k.length==1&&k>='a'&&k<='z'?'Key'+k.toUpperCase():e.key};
@@ -626,7 +718,7 @@ document.querySelectorAll('#ctl2 [data-c]').forEach(b=>{const c=b.dataset.c,on=e
 document.querySelectorAll('.ctl [data-k]').forEach(b=>{const n=b.dataset.k,on=e=>{e.preventDefault();keys[n]=1},off=()=>keys[n]=0;
  b.addEventListener('pointerdown',on);for(const ev of['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,off);b.addEventListener('contextmenu',e=>e.preventDefault())});
 $('hk').addEventListener('click',hook);
-$('go').addEventListener('click',()=>{mpLeave();if(over){newGame();$('ol').className='';$('ol').innerHTML=AREAS.map((a,i)=>'<li>'+(i+1)+'. '+a.name+'</li>').join('')}$('ov').hidden=true;prestart()});
+$('go').addEventListener('click',()=>{if(MP&&MP.role=='guest'){mpLeave();$('go').textContent='Start shift';$('ot').textContent='Lift plan';$('om').textContent='You left the dual lift room.';$('ov').hidden=false;return}$('mpa').hidden=true;mpLeave();if(over){newGame();$('ol').className='';$('ol').innerHTML=AREAS.map((a,i)=>'<li>'+(i+1)+'. '+a.name+'</li>').join('')}$('ov').hidden=true;prestart()});
 // live leaderboard: fastest clean lift (truck to pad, no incident during the lift)
 let LBdb=null,meId=null,myBest=Infinity,lbRows=[];
 function lbStatus(){$('lbs').textContent=!LBdb?'Leaderboard needs you signed in to claude.ai.':meId?(myBest<Infinity?'Your best: '+myBest+' s. Clean lifts only: no incident between hook-on and release.':'Land a clean lift to get on the board. Timer runs from when the load is called to when you release it on the pad.'):'Viewing only.'}
@@ -693,26 +785,28 @@ function rawIn(){const k=c=>KC[c]?1:0;return{lr:Math.sign(k('ArrowRight')+k('Key
 function mpInput(){if(!MP||MP.role!='guest')return;const r=rawIn();if(r.lr!==MP.out.lr||r.ud!==MP.out.ud){MP.out.lr=r.lr;MP.out.ud=r.ud;MP.ref.child('in').set(MP.out).catch(()=>{})}}
 function mpShow(t,m,btns,inp){$('mpt').textContent=t;$('mpm').textContent=m;$('mpb').replaceChildren(...btns.map(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.addEventListener('click',f);return b}));
  $('mpc').hidden=!inp;$('ov').hidden=true;$('mp').hidden=false;if(inp)$('mpc').focus();else{const b=$('mpb').querySelector('button');if(b)b.focus()}}
-function mpMenu(){mpShow('Two-PC dual lift','One PC hosts and gets a room code. The other PC joins with that code. Each of you drives one crane with the arrow keys or WASD, and the tail operator puts the sling on with Space.',[['Host: I drive the 650',()=>mpHost('main')],['Host: I drive the tail crane',()=>mpHost('tail')],['Join with a code',mpJoinUI]],false)}
+function liftPick(title,msg,cb){mpShow(title,msg,Object.keys(LIFTS).map(id=>[LIFTS[id].short,()=>cb(id)]),false)}
+function mpMenu(){mpShow('Two-PC dual lift','One PC hosts and gets a room code. The other PC joins with that code. Each of you drives one crane with the arrow keys or WASD. Space hooks or unhooks your crane.',[['Host a dual lift',()=>liftPick('Host: pick the lift','Pick the lift, then your crane.',id=>{const L2=LIFTS[id];mpShow('Host: pick your crane',L2.src,[['I drive '+L2.cn.main,()=>mpHost('main',id)],['I drive '+L2.cn.tail,()=>mpHost('tail',id)]],false)})],['Join with a code',mpJoinUI]],false)}
 function mpLeave(){if(!MP)return;const m=MP;MP=null;try{for(const c of['st','in','guest','gon','host'])m.ref.child(c).off();if(m.role=='host')m.ref.remove();else{m.ref.child('guest').remove();m.ref.child('gon').remove()}}catch(e){}}
 $('mph').addEventListener('click',mpMenu);
+$('mpa').addEventListener('click',()=>{if(!MP||MP.role!='host')return;liftPick('Lift again in room '+MP.code,'Same crew, same cranes. Pick the lift.',id=>{MP.lf=id;MP.rn=(MP.rn|0)+1;MP.ref.child('lf').set(id).catch(()=>{});mpStartHost()})});
 $('mpx').addEventListener('click',()=>{const playing=MP&&MP.on&&!over;mpLeave();$('mp').hidden=true;if(playing){pause();over=true;$('ot').textContent='Dual lift closed';$('om').textContent='You left the dual lift.'}$('ov').hidden=false});
-async function mpHost(mine){const db=await fbReady;if(!db)return;mpLeave();const code=Array.from({length:4},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
- const ref=db.ref('rooms/'+code);try{await ref.set({host:fbUid,hc:mine,at:TS()})}catch(e){mpShow('Could not make a room','Try again in a moment.',[['Back',mpMenu]],false);return}
- ref.onDisconnect().remove();MP={role:'host',code,ref,mine,rin:{lr:0,ud:0,hk:0},lastHk:0,on:false};
- mpShow('Room code: '+code,'Read this code out to the other operator. Waiting for them to join. You will drive '+craneName(mine)+'.',[],false);
+async function mpHost(mine,lf){lf=lf||'capital';const db=await fbReady;if(!db)return;mpLeave();const code=Array.from({length:4},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
+ const ref=db.ref('rooms/'+code);try{await ref.set({host:fbUid,hc:mine,lf,at:TS()})}catch(e){mpShow('Could not make a room','Try again in a moment.',[['Back',mpMenu]],false);return}
+ ref.onDisconnect().remove();MP={role:'host',code,ref,mine,lf,rn:0,rin:{lr:0,ud:0,hk:0},lastHk:0,on:false};
+ mpShow('Room code: '+code,'Read this code out to the other operator. Waiting for them to join. Lift: '+LIFTS[lf].short+'. You will drive '+LIFTS[lf].cn[mine]+'.',[],false);
  ref.child('guest').on('value',s=>{if(s.val()&&MP&&MP.ref===ref&&!MP.on){MP.on=true;mpStartHost()}});
  ref.child('in').on('value',s=>{const v=s.val();if(v&&MP&&MP.ref===ref){MP.rin=v;if((v.hk|0)<MP.lastHk)MP.lastHk=v.hk|0}});
  ref.child('gon').on('value',s=>{if(!MP||MP.ref!==ref||!MP.on||over)return;
   if(s.val()){if(MP.paused){MP.paused=false;$('mp').hidden=true;resume();say('The other operator is back on.',true)}}
   else if(run){pause();MP.paused=true;mpShow('Other operator dropped off','The lift is paused. They can rejoin with code '+MP.code+'.',[],false)}})}
-function mpStartHost(){newGame();practice=true;lvl=2;setArea();conditions();spawn();hud();$('ol').className='';$('mp').hidden=true;$('ov').hidden=true;shT0=tm;
- say('Linked up in room '+MP.code+'. You are on '+craneName(MP.mine)+'. Tail crane hooks on first.',true);msgT=3;MP.sendT=0;resume()}
-function mpState(){return{mj:W.mj,tb:W.tb,tr:W.tr,mr:W.mr,a:W.a,hx:W.hub.x,hy:W.hub.y,to:W.tailOn?1:0,bo:W.bolted?1:0,la:W.landed?1:0,wi:W.wind,ho:W.hold?1:0,sd:W.side,lm:W.lm,lt:W.lt,ml:W.mLoad,tl:W.tLoad,rm:W.rM,rt:W.rT,lk:W.lk||0,
+function mpStartHost(){MP.endT='';MP.endM='';$('mpa').hidden=true;startLift(MP.lf);$('mp').hidden=true;$('ov').hidden=true;$('go').textContent='Start shift';shT0=tm;
+ say('Linked up in room '+MP.code+'. You are on '+DL.cn[MP.mine]+'.'+(DL.kind=='tandem'?' Take the weight together.':' Tail crane hooks on first.'),true);msgT=3;MP.sendT=0;resume()}
+function mpState(){const b={lf:MP.lf,rn:MP.rn|0,tm,shT0,shLim,msg:$('rd').textContent,inc,score,et:MP.endT||'',em:MP.endM||''};if(DL.kind=='tandem')return{...b,...Tn,g:null};return{...b,mj:W.mj,tb:W.tb,tr:W.tr,mr:W.mr,a:W.a,hx:W.hub.x,hy:W.hub.y,to:W.tailOn?1:0,bo:W.bolted?1:0,la:W.landed?1:0,wi:W.wind,ho:W.hold?1:0,sd:W.side,lm:W.lm,lt:W.lt,ml:W.mLoad,tl:W.tLoad,rm:W.rM,rt:W.rT,lk:W.lk||0,
  tm,shT0,shLim,msg:$('rd').textContent,inc,score,et:MP.endT||'',em:MP.endM||''}}
 function mpTick(dt){if(!MP||MP.role!='host'||!MP.on)return;
- if(MP.mine=='main'&&(MP.rin.hk|0)>MP.lastHk){MP.lastHk=MP.rin.hk|0;if(A.id=='wind'&&run)windHook()}
- MP.sendT=(MP.sendT||0)-dt;if(MP.sendT<=0&&W){MP.sendT=.1;MP.ref.child('st').set(mpState()).catch(()=>{})}}
+ if((MP.rin.hk|0)>MP.lastHk){MP.lastHk=MP.rin.hk|0;if(A.id=='wind'&&run){if(DL.kind=='tandem')tanUnhook(other(MP.mine));else if(MP.mine=='main')windHook()}}
+ MP.sendT=(MP.sendT||0)-dt;if(MP.sendT<=0&&(DL.kind=='tandem'?Tn:W)){MP.sendT=.1;MP.ref.child('st').set(mpState()).catch(()=>{})}}
 function mpJoinUI(){mpShow('Join a dual lift','Type the room code from the other PC.',[['Join',mpJoin]],true);$('mpc').value=''}
 async function mpJoin(){const db=await fbReady;if(!db||$('mp').hidden||$('mpc').hidden)return;const code=($('mpc').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);if(code.length<4)return;
  mpLeave();const ref=db.ref('rooms/'+code);let v=null;try{v=(await ref.get()).val()}catch(e){}
@@ -720,18 +814,26 @@ async function mpJoin(){const db=await fbReady;if(!db||$('mp').hidden||$('mpc').
  if(v.guest&&v.guest!==fbUid){mpShow('Room '+code+' is full','Someone is already driving the other crane.',[['Back',mpMenu]],false);return}
  try{await ref.update({guest:fbUid,gon:true,in:{lr:0,ud:0,hk:0}})}catch(e){mpShow('Could not join '+code,'Try again.',[['Back',mpMenu]],false);return}
  ref.child('guest').onDisconnect().remove();ref.child('gon').onDisconnect().remove();
- MP={role:'guest',code,ref,mine:other(v.hc),out:{lr:0,ud:0,hk:0},st:null,on:true};
- newGame();practice=true;lvl=2;setArea();conditions();spawn();hud();$('ol').className='';$('mp').hidden=true;$('ov').hidden=true;
- say('Joined room '+code+'. You are on '+craneName(MP.mine)+'.',true);
- ref.child('st').on('value',x=>{const s=x.val();if(s&&MP&&MP.ref===ref)MP.st=s});
+ MP={role:'guest',code,ref,mine:other(v.hc),lf:v.lf||'capital',out:{lr:0,ud:0,hk:0},st:null,on:true,doneRn:-1};
+ startLift(MP.lf);$('mp').hidden=true;$('ov').hidden=true;
+ say('Joined room '+code+'. '+DL.short+'. You are on '+DL.cn[MP.mine]+'.',true);
+ ref.child('st').on('value',x=>{const s=x.val();if(!s||!MP||MP.ref!==ref)return;MP.st=s;if(over&&!s.et&&(s.rn|0)!==MP.doneRn)guestRestart(s)});
  ref.child('host').on('value',x=>{if(MP&&MP.ref===ref&&!x.exists()&&!over){mpLeave();run=false;over=true;$('ot').textContent='Host left';$('om').textContent='The other PC closed the dual lift.';$('go').textContent='New shift';$('ov').hidden=false}});
  run=true;last=performance.now();requestAnimationFrame(gLoop)}
+function guestRestart(s){MP.lf=s.lf||MP.lf;startLift(MP.lf);over=false;$('ov').hidden=true;$('mp').hidden=true;$('go').textContent='Start shift';MP.out={lr:0,ud:0,hk:0};MP.ref.child('in').set(MP.out).catch(()=>{});
+ say('Going again: '+DL.short+'. You are on '+DL.cn[MP.mine]+'.',true);run=true;last=performance.now();requestAnimationFrame(gLoop)}
+function guestEnd(s){over=true;run=false;MP.doneRn=s.rn|0;$('ot').textContent=s.et;$('om').textContent=s.em+' Waiting for the host to go again in this room.';$('go').textContent='Leave room';draw();$('ov').hidden=false}
 function gLoop(t){if(!MP||MP.role!='guest'||over)return;const dt=Math.min(.05,(t-last)/1000)||.016;last=t;const s=MP.st;
+ if(s&&(s.lf||'capital')!==MP.lf&&!s.et){guestRestart(s);return}
+ if(s&&DL.kind=='tandem'){const k=Math.min(1,dt*12),lp=(a,b)=>a+(b-a)*k;for(const n of['aL','aR','rpL','rpR','tx','cbx'])if(typeof s[n]=='number')Tn[n]=lp(Tn[n],s[n]);
+  for(const n of['stg','wind','hold','lL','lR','ldL','ldR','radL','radR','uL','uR','mis','tilt','done'])if(n in s)Tn[n]=s[n];tm=s.tm;shT0=s.shT0;shLim=s.shLim;
+  if(inc!==s.inc||score!==s.score){inc=s.inc;score=s.score;hud()}if(s.msg&&$('rd').textContent!==s.msg)$('rd').textContent=s.msg;
+  if(s.et){guestEnd(s);return}draw();requestAnimationFrame(gLoop);return}
  if(s){const k=Math.min(1,dt*12),lp=(a,b)=>a+(b-a)*k;W.mj=lp(W.mj,s.mj);W.tb=lp(W.tb,s.tb);W.tr=lp(W.tr,s.tr);W.mr=lp(W.mr,s.mr);W.a=lp(W.a,s.a);W.hub={x:lp(W.hub.x,s.hx),y:lp(W.hub.y,s.hy)};
   W.tailOn=!!s.to;W.bolted=!!s.bo;W.landed=!!s.la;W.wind=s.wi;W.hold=!!s.ho;W.side=s.sd;W.lm=s.lm;W.lt=s.lt;W.mLoad=s.ml;W.tLoad=s.tl;W.rM=s.rm;W.rT=s.rt;W.lk=s.lk;tm=s.tm;shT0=s.shT0;shLim=s.shLim;
   if(inc!==s.inc||score!==s.score){inc=s.inc;score=s.score;hud()}
   if(s.msg&&$('rd').textContent!==s.msg)$('rd').textContent=s.msg;
-  if(s.et){over=true;run=false;$('ot').textContent=s.et;$('om').textContent=s.em;$('go').textContent='New shift';mpLeave();draw();$('ov').hidden=false;return}}
+  if(s.et){guestEnd(s);return}}
  draw();requestAnimationFrame(gLoop)}
 
 const H=window.claude?.hot;

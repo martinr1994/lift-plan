@@ -184,7 +184,7 @@ $('solo').onclick=()=>begin('solo');$('host').onclick=()=>begin('host');$('join'
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')begin('join')});
 function plist(){if(!SITE){$('plist').hidden=true;return}$('plist').hidden=false;const names=[myName()+' (you)',...Object.values(OTH).map(o=>o.d&&o.d.n||'Mate')];$('plist').textContent='Site '+SITE.code+' · '+names.join(', ')}
 // ---------------- machines: get in/out ----------------
-function lookVeh(){let best=null,bd=4.5;for(const id in VE){const v=VE[id],d=Math.hypot(v.x-ME.x,v.z-ME.z);if(d<bd){bd=d;best=v}}return best}
+function lookVeh(){let best=null,bd=6.5;for(const id in VE){const v=VE[id],d=Math.hypot(v.x-ME.x,v.z-ME.z);if(d<bd){bd=d;best=v}}return best}
 async function toggleVeh(){if(ME.veh){const v=VE[ME.veh];ME.yaw=v.yaw+v.ly;ME.x=v.x+Math.cos(v.yaw)*2.8;ME.z=v.z-Math.sin(v.yaw)*2.8;ME.y=hAt(ME.x,ME.z);ME.veh=null;v.spd=0;v.tip=0;v.bd=0;
   if(SITE){SITE.child('veh/'+v.id).update({o:null,tp:0,bd:0}).catch(()=>{})}v.o=null;return}
  const v=lookVeh();if(!v){toast('Walk up to a machine and press E.',1500);return}

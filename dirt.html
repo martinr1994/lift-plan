@@ -145,7 +145,7 @@ function poseVeh(v){const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw),rx=Math.cos(v.ya
  const hf=hAt(v.x+fx*L,v.z+fz*L),hb=hAt(v.x-fx*L,v.z-fz*L),hr=hAt(v.x+rx*W,v.z+rz*W),hl=hAt(v.x-rx*W,v.z-rz*W);
  v.y=(hf+hb+hr+hl)/4;v.mesh.position.set(v.x,v.y,v.z);v.mesh.rotation.set(0,0,0);v.mesh.rotation.order='YXZ';v.mesh.rotation.y=v.yaw;v.mesh.rotation.x=-Math.atan2(hf-hb,2*L);v.mesh.rotation.z=Math.atan2(hr-hl,2*W)}
 // ---------------- people ----------------
-const ME={x:0,y:0,z:26,vy:0,yaw:Math.PI,pitch:-.1,veh:null};ME.y=hAt(ME.x,ME.z);
+const ME={x:1,y:0,z:23.5,vy:0,yaw:Math.PI,pitch:-.1,veh:null};ME.y=hAt(ME.x,ME.z);
 function avatar(name){const g=new THREE.Group(),hv=new THREE.MeshLambertMaterial({color:0xff7a00});box(.5,.8,.3,hv,0,1.15,0,g);box(.5,.75,.28,new THREE.MeshLambertMaterial({color:0x1d3557}),0,.38,0,g);
  const hd=new THREE.Mesh(new THREE.SphereGeometry(.17,10,8),new THREE.MeshLambertMaterial({color:0xf1c27d}));hd.position.y=1.72;g.add(hd);const ht=new THREE.Mesh(new THREE.SphereGeometry(.2,10,6,0,6.3,0,1.6),new THREE.MeshLambertMaterial({color:0xffffff}));ht.position.y=1.78;g.add(ht);
  const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='bold 34px Archivo,sans-serif';x.textAlign='center';x.fillStyle='rgba(0,0,0,.55)';x.fillRect(0,8,256,48);x.fillStyle='#ffd400';x.fillText(String(name).slice(0,16),128,44);

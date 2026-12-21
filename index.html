@@ -507,8 +507,7 @@ function stepTan(dt){tm+=dt;cool-=dt;nmCool-=dt;msgT-=dt;if(Tn.done)return;
  if(Tn.stg>=4){mL=tL=0;if(mH<0)mH=0;if(tH<0)tH=0}
  if(Tn.lR>100){if(mL>0)mL=0;if(mH<0)mH=0;say('Crane 2 LMI cut-out. Boom in on crane 2.')}
  if(Tn.lL>100){if(tL>0)tL=0;if(tH<0)tH=0;say('Crane 1 LMI cut-out. Boom in on crane 1.')}
- {const oL=TPY2-BL2*Math.sin(Tn.aL),oR=TPY2-BL2*Math.sin(Tn.aR);Tn.aR=Math.max(.6,Math.min(1.45,Tn.aR-mL*.08*dt));Tn.aL=Math.max(.6,Math.min(1.45,Tn.aL-tL*.08*dt));
-  Tn.rpL+=oL-(TPY2-BL2*Math.sin(Tn.aL));Tn.rpR+=oR-(TPY2-BL2*Math.sin(Tn.aR))}
+ Tn.aR=Math.max(.6,Math.min(1.45,Tn.aR-mL*.08*dt));Tn.aL=Math.max(.6,Math.min(1.45,Tn.aL-tL*.08*dt));
  const tyL=TPY2-BL2*Math.sin(Tn.aL),tyR=TPY2-BL2*Math.sin(Tn.aR);
  Tn.rpR=Math.max(20,Math.min(GY-tyR-SLG,Tn.rpR+mH*22*dt));Tn.rpL=Math.max(20,Math.min(GY-tyL-SLG,Tn.rpL+tH*22*dt));
  if(Tn.stg==1){Tn.tx+=45*dt;if(Tn.tx>1180){Tn.stg=2;Tn.cbx=-220;say('Truck is out. The SANY carbody is tracking in underneath. Keep holding.',true);msgT=3}}
@@ -522,7 +521,7 @@ function stepTan(dt){tm+=dt;cool-=dt;nmCool-=dt;msgT-=dt;if(Tn.done)return;
  if(Tn.lL>118)return end('Crane 1 is on its side','Crane 1 tried to hold '+Tn.ldL.toFixed(1)+' t at '+Tn.radL.toFixed(1)+' m. The superstructure went with it.');
  if(Tn.lR>118)return end('Crane 2 is on its side','Crane 2 tried to hold '+Tn.ldR.toFixed(1)+' t at '+Tn.radR.toFixed(1)+' m. The superstructure went with it.');
  if((liftL||liftR)&&Math.abs(g.t)>.14){const hy=Math.min(g.HL.y,g.HR.y)-10;Tn.rpL=hy-g.tL.y;Tn.rpR=hy-g.tR.y;incident('The superstructure went '+Math.round(Math.abs(g.t)*57.3)+'° out of level and slid in the slings. Tandem lifts go up together.');if(over)return}
- else if((liftL||liftR)&&Math.abs(g.t)>.06)say(g.t>0?'Right end is low. Crane 2 up, or crane 1 down. Keep it level.':'Left end is low. Crane 1 up, or crane 2 down. Keep it level.');
+ else if((liftL||liftR)&&Math.abs(g.t)>.06)say((g.t>0?'Right end is low. Crane 2 up, or crane 1 down.':'Left end is low. Crane 1 up, or crane 2 down.')+' Luffing moves your hook up and down, so hoist as you luff.');
  if(g.mis>16){const want=g.HL.x+D2*Math.cos(g.t);Tn.aR=Math.acos(Math.max(-1,Math.min(1,(RPX-want)/BL2)));incident('The cranes pulled the load sideways in the slings. Side-loading both booms.');if(over)return}
  else if(g.mis>6)say('Slings are off plumb. Luff together: when one booms out, the other booms in.');
  if(Tn.lL>92&&Tn.lL<=100)say('Crane 1 LMI at '+Math.round(Tn.lL)+'%.');if(Tn.lR>92&&Tn.lR<=100)say('Crane 2 LMI at '+Math.round(Tn.lR)+'%.');

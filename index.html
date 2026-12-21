@@ -92,7 +92,7 @@ small{display:block;margin-top:14px;font-weight:700}
       <h2 id="ot">Lift plan</h2>
       <p id="om">Right luffs the boom out, left brings it in. Up and down hoist. Space hooks on and releases. Five loads a shift, then it's on to the next site and the wind picks up. Never fly a load over a person: that's an incident. Bumps, hard landings and splashes are near misses and cost points.</p>
       <ul id="ol"></ul>
-      <div class="row"><button id="go">Start shift</button><button id="wfp">Practice dual lifts</button><button id="mph" hidden>Two-PC dual lift</button><button id="mpa" hidden>Lift again (same room)</button></div>
+      <div class="row"><button id="go">Start shift</button><button id="wfp">Practice dual lifts</button><button id="mph" hidden>Two-PC dual lift</button><button id="mpa" hidden>Back to lobby</button></div>
     </div>
     <div class="ov" id="mp" hidden>
       <h2 id="mpt">Two-PC dual lift</h2>
@@ -138,6 +138,7 @@ small{display:block;margin-top:14px;font-weight:700}
     <button class="cheers" id="ch">Cheers, mate</button>
     <button class="xz" id="xzb">Exclusion zone</button>
     <button class="stop" id="stop" hidden>STOP!</button>
+    <button id="mplb" hidden>Lobby</button>
   </div>
   <div class="ctl" id="ctl2" aria-label="Two crane controls">
     <button data-c="KeyA">◀ Tail in (A)</button>
@@ -718,7 +719,7 @@ document.querySelectorAll('#ctl2 [data-c]').forEach(b=>{const c=b.dataset.c,on=e
 document.querySelectorAll('.ctl [data-k]').forEach(b=>{const n=b.dataset.k,on=e=>{e.preventDefault();keys[n]=1},off=()=>keys[n]=0;
  b.addEventListener('pointerdown',on);for(const ev of['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,off);b.addEventListener('contextmenu',e=>e.preventDefault())});
 $('hk').addEventListener('click',hook);
-$('go').addEventListener('click',()=>{if(MP&&MP.role=='guest'){mpLeave();$('go').textContent='Start shift';$('ot').textContent='Lift plan';$('om').textContent='You left the dual lift room.';$('ov').hidden=false;return}$('mpa').hidden=true;mpLeave();if(over){newGame();$('ol').className='';$('ol').innerHTML=AREAS.map((a,i)=>'<li>'+(i+1)+'. '+a.name+'</li>').join('')}$('ov').hidden=true;prestart()});
+$('go').addEventListener('click',()=>{if(MP&&MP.role=='guest'){MP.ref.child('ph').set('lobby').catch(()=>{});return}$('mpa').hidden=true;mpLeave();if(over){newGame();$('ol').className='';$('ol').innerHTML=AREAS.map((a,i)=>'<li>'+(i+1)+'. '+a.name+'</li>').join('')}$('ov').hidden=true;prestart()});
 // live leaderboard: fastest clean lift (truck to pad, no incident during the lift)
 let LBdb=null,meId=null,myBest=Infinity,lbRows=[];
 function lbStatus(){$('lbs').textContent=!LBdb?'Leaderboard needs you signed in to claude.ai.':meId?(myBest<Infinity?'Your best: '+myBest+' s. Clean lifts only: no incident between hook-on and release.':'Land a clean lift to get on the board. Timer runs from when the load is called to when you release it on the pad.'):'Viewing only.'}
@@ -784,24 +785,37 @@ const other=c=>c=='main'?'tail':'main',craneName=c=>c=='main'?'the 650 on the hu
 function rawIn(){const k=c=>KC[c]?1:0;return{lr:Math.sign(k('ArrowRight')+k('KeyD')-k('ArrowLeft')-k('KeyA')),ud:Math.sign(k('ArrowDown')+k('KeyS')-k('ArrowUp')-k('KeyW'))}}
 function mpInput(){if(!MP||MP.role!='guest')return;const r=rawIn();if(r.lr!==MP.out.lr||r.ud!==MP.out.ud){MP.out.lr=r.lr;MP.out.ud=r.ud;MP.ref.child('in').set(MP.out).catch(()=>{})}}
 function mpShow(t,m,btns,inp){$('mpt').textContent=t;$('mpm').textContent=m;$('mpb').replaceChildren(...btns.map(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.addEventListener('click',f);return b}));
- $('mpc').hidden=!inp;$('ov').hidden=true;$('mp').hidden=false;if(inp)$('mpc').focus();else{const b=$('mpb').querySelector('button');if(b)b.focus()}}
+ $('mpc').hidden=!inp;$('mpx').textContent=MP?'Leave room':'Cancel';$('ov').hidden=true;$('mp').hidden=false;if(inp)$('mpc').focus();else{const b=$('mpb').querySelector('button');if(b)b.focus()}}
 function liftPick(title,msg,cb){mpShow(title,msg,Object.keys(LIFTS).map(id=>[LIFTS[id].short,()=>cb(id)]),false)}
-function mpMenu(){mpShow('Two-PC dual lift','One PC hosts and gets a room code. The other PC joins with that code. Each of you drives one crane with the arrow keys or WASD. Space hooks or unhooks your crane.',[['Host a dual lift',()=>liftPick('Host: pick the lift','Pick the lift, then your crane.',id=>{const L2=LIFTS[id];mpShow('Host: pick your crane',L2.src,[['I drive '+L2.cn.main,()=>mpHost('main',id)],['I drive '+L2.cn.tail,()=>mpHost('tail',id)]],false)})],['Join with a code',mpJoinUI]],false)}
-function mpLeave(){if(!MP)return;const m=MP;MP=null;try{for(const c of['st','in','guest','gon','host'])m.ref.child(c).off();if(m.role=='host')m.ref.remove();else{m.ref.child('guest').remove();m.ref.child('gon').remove()}}catch(e){}}
+function mpMenu(){mpShow('Two-PC dual lift','One PC makes a lobby and gets a room code. The other PC joins with that code. In the lobby either PC can pick the job and swap cranes, then start. Each of you drives your own crane with the arrow keys or WASD. Space hooks or unhooks your crane.',[['Make a lobby',mpHost],['Join with a code',mpJoinUI]],false)}
+function mpLeave(){if(!MP)return;const m=MP;MP=null;$('mplb').hidden=true;$('mpa').hidden=true;try{for(const c of['st','in','guest','gon','host','lf','hc','ph'])m.ref.child(c).off();if(m.role=='host')m.ref.remove();else{m.ref.child('guest').remove();m.ref.child('gon').remove()}}catch(e){}}
 $('mph').addEventListener('click',mpMenu);
-$('mpa').addEventListener('click',()=>{if(!MP||MP.role!='host')return;liftPick('Lift again in room '+MP.code,'Same crew, same cranes. Pick the lift.',id=>{MP.lf=id;MP.rn=(MP.rn|0)+1;MP.ref.child('lf').set(id).catch(()=>{});mpStartHost()})});
-$('mpx').addEventListener('click',()=>{const playing=MP&&MP.on&&!over;mpLeave();$('mp').hidden=true;if(playing){pause();over=true;$('ot').textContent='Dual lift closed';$('om').textContent='You left the dual lift.'}$('ov').hidden=false});
-async function mpHost(mine,lf){lf=lf||'capital';const db=await fbReady;if(!db)return;mpLeave();const code=Array.from({length:4},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
- const ref=db.ref('rooms/'+code);try{await ref.set({host:fbUid,hc:mine,lf,at:TS()})}catch(e){mpShow('Could not make a room','Try again in a moment.',[['Back',mpMenu]],false);return}
- ref.onDisconnect().remove();MP={role:'host',code,ref,mine,lf,rn:0,rin:{lr:0,ud:0,hk:0},lastHk:0,on:false};
- mpShow('Room code: '+code,'Read this code out to the other operator. Waiting for them to join. Lift: '+LIFTS[lf].short+'. You will drive '+LIFTS[lf].cn[mine]+'.',[],false);
- ref.child('guest').on('value',s=>{if(s.val()&&MP&&MP.ref===ref&&!MP.on){MP.on=true;mpStartHost()}});
+$('mpa').addEventListener('click',()=>{if(MP)MP.ref.child('ph').set('lobby').catch(()=>{})});
+$('mplb').addEventListener('click',()=>{if(MP)MP.ref.child('ph').set('lobby').catch(()=>{})});
+$('mpx').addEventListener('click',()=>{const playing=MP&&MP.on&&!over;mpLeave();$('mp').hidden=true;if(playing){pause();over=true;$('ot').textContent='Dual lift closed';$('om').textContent='You left the dual lift.'}$('go').textContent='Start shift';$('ov').hidden=false});
+const mineOf=()=>MP.role=='host'?MP.hc:other(MP.hc);
+function mpLobby(){if(!MP)return;$('mplb').hidden=true;$('mpa').hidden=true;const L2=LIFTS[MP.lf]||LIFTS.capital,me=mineOf(),ready=MP.role=='guest'||MP.gOn;
+ const msg=(ready?'Both PCs are in. ':'Waiting for the other operator to join with code '+MP.code+'. ')+'Job: '+L2.name+'. You drive '+L2.cn[me]+'. The other PC drives '+L2.cn[other(me)]+'. Either PC can change the job or swap cranes. '+L2.src;
+ const btns=Object.keys(LIFTS).map(id=>[(id==MP.lf?'✓ ':'')+LIFTS[id].short,()=>MP&&MP.ref.child('lf').set(id).catch(()=>{})]);
+ btns.push(['Swap cranes',()=>MP&&MP.ref.child('hc').set(other(MP.hc)).catch(()=>{})]);
+ if(ready)btns.push(['Start lift',()=>MP&&MP.ref.child('ph').set('play').catch(()=>{})]);
+ mpShow('Lobby · room '+MP.code,msg,btns,false)}
+function mpWatch(ref){ref.child('lf').on('value',s=>{if(!MP||MP.ref!==ref||!s.val())return;MP.lf=s.val();if(MP.ph!='play')mpLobby()});
+ ref.child('hc').on('value',s=>{if(!MP||MP.ref!==ref||!s.val())return;MP.hc=s.val();if(MP.ph!='play')mpLobby()})}
+async function mpHost(){const db=await fbReady;if(!db)return;mpLeave();const code=Array.from({length:4},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
+ const ref=db.ref('rooms/'+code);try{await ref.set({host:fbUid,hc:'main',lf:'capital',ph:'lobby',at:TS()})}catch(e){mpShow('Could not make a lobby','Try again in a moment.',[['Back',mpMenu]],false);return}
+ ref.onDisconnect().remove();MP={role:'host',code,ref,hc:'main',mine:'main',lf:'capital',ph:'lobby',rn:0,rin:{lr:0,ud:0,hk:0},lastHk:0,on:false,gOn:false};
+ mpLobby();mpWatch(ref);
+ ref.child('guest').on('value',s=>{if(!MP||MP.ref!==ref)return;MP.gOn=!!s.val();if(MP.ph!='play')mpLobby()});
  ref.child('in').on('value',s=>{const v=s.val();if(v&&MP&&MP.ref===ref){MP.rin=v;if((v.hk|0)<MP.lastHk)MP.lastHk=v.hk|0}});
- ref.child('gon').on('value',s=>{if(!MP||MP.ref!==ref||!MP.on||over)return;
+ ref.child('ph').on('value',s=>{if(!MP||MP.ref!==ref)return;const ph=s.val()||'lobby';
+  if(ph=='play'){if(!MP.gOn){ref.child('ph').set('lobby');return}MP.ph='play';mpStartHost()}
+  else{MP.ph='lobby';MP.on=false;if(run)pause();over=true;mpLobby()}});
+ ref.child('gon').on('value',s=>{if(!MP||MP.ref!==ref||MP.ph!='play'||over)return;
   if(s.val()){if(MP.paused){MP.paused=false;$('mp').hidden=true;resume();say('The other operator is back on.',true)}}
   else if(run){pause();MP.paused=true;mpShow('Other operator dropped off','The lift is paused. They can rejoin with code '+MP.code+'.',[],false)}})}
-function mpStartHost(){MP.endT='';MP.endM='';$('mpa').hidden=true;startLift(MP.lf);$('mp').hidden=true;$('ov').hidden=true;$('go').textContent='Start shift';shT0=tm;
- say('Linked up in room '+MP.code+'. You are on '+DL.cn[MP.mine]+'.'+(DL.kind=='tandem'?' Take the weight together.':' Tail crane hooks on first.'),true);msgT=3;MP.sendT=0;resume()}
+function mpStartHost(){MP.on=true;MP.paused=false;MP.mine=MP.hc;MP.rn=(MP.rn|0)+1;MP.endT='';MP.endM='';$('mpa').hidden=true;startLift(MP.lf);$('mp').hidden=true;$('ov').hidden=true;$('go').textContent='Start shift';$('mplb').hidden=false;shT0=tm;MP.lastHk=MP.rin.hk|0;
+ say('Room '+MP.code+': '+DL.short+'. You are on '+DL.cn[MP.mine]+'.'+(DL.kind=='tandem'?' Take the weight together.':' Tail crane hooks on first.'),true);msgT=3;MP.sendT=0;resume()}
 function mpState(){const b={lf:MP.lf,rn:MP.rn|0,tm,shT0,shLim,msg:$('rd').textContent,inc,score,et:MP.endT||'',em:MP.endM||''};if(DL.kind=='tandem')return{...b,...Tn,g:null};return{...b,mj:W.mj,tb:W.tb,tr:W.tr,mr:W.mr,a:W.a,hx:W.hub.x,hy:W.hub.y,to:W.tailOn?1:0,bo:W.bolted?1:0,la:W.landed?1:0,wi:W.wind,ho:W.hold?1:0,sd:W.side,lm:W.lm,lt:W.lt,ml:W.mLoad,tl:W.tLoad,rm:W.rM,rt:W.rT,lk:W.lk||0,
  tm,shT0,shLim,msg:$('rd').textContent,inc,score,et:MP.endT||'',em:MP.endM||''}}
 function mpTick(dt){if(!MP||MP.role!='host'||!MP.on)return;
@@ -814,15 +828,16 @@ async function mpJoin(){const db=await fbReady;if(!db||$('mp').hidden||$('mpc').
  if(v.guest&&v.guest!==fbUid){mpShow('Room '+code+' is full','Someone is already driving the other crane.',[['Back',mpMenu]],false);return}
  try{await ref.update({guest:fbUid,gon:true,in:{lr:0,ud:0,hk:0}})}catch(e){mpShow('Could not join '+code,'Try again.',[['Back',mpMenu]],false);return}
  ref.child('guest').onDisconnect().remove();ref.child('gon').onDisconnect().remove();
- MP={role:'guest',code,ref,mine:other(v.hc),lf:v.lf||'capital',out:{lr:0,ud:0,hk:0},st:null,on:true,doneRn:-1};
- startLift(MP.lf);$('mp').hidden=true;$('ov').hidden=true;
- say('Joined room '+code+'. '+DL.short+'. You are on '+DL.cn[MP.mine]+'.',true);
- ref.child('st').on('value',x=>{const s=x.val();if(!s||!MP||MP.ref!==ref)return;MP.st=s;if(over&&!s.et&&(s.rn|0)!==MP.doneRn)guestRestart(s)});
- ref.child('host').on('value',x=>{if(MP&&MP.ref===ref&&!x.exists()&&!over){mpLeave();run=false;over=true;$('ot').textContent='Host left';$('om').textContent='The other PC closed the dual lift.';$('go').textContent='New shift';$('ov').hidden=false}});
- run=true;last=performance.now();requestAnimationFrame(gLoop)}
-function guestRestart(s){MP.lf=s.lf||MP.lf;startLift(MP.lf);over=false;$('ov').hidden=true;$('mp').hidden=true;$('go').textContent='Start shift';MP.out={lr:0,ud:0,hk:0};MP.ref.child('in').set(MP.out).catch(()=>{});
- say('Going again: '+DL.short+'. You are on '+DL.cn[MP.mine]+'.',true);run=true;last=performance.now();requestAnimationFrame(gLoop)}
-function guestEnd(s){over=true;run=false;MP.doneRn=s.rn|0;$('ot').textContent=s.et;$('om').textContent=s.em+' Waiting for the host to go again in this room.';$('go').textContent='Leave room';draw();$('ov').hidden=false}
+ MP={role:'guest',code,ref,hc:v.hc||'main',lf:v.lf||'capital',ph:v.ph||'lobby',out:{lr:0,ud:0,hk:0},st:null,on:true,doneRn:v.ph=='play'?-1:((v.st&&v.st.rn)|0)};MP.mine=other(MP.hc);
+ newGame();over=true;run=false;mpLobby();mpWatch(ref);
+ ref.child('ph').on('value',x=>{if(!MP||MP.ref!==ref)return;const ph=x.val()||'lobby';MP.ph=ph;
+  if(ph=='lobby'){$('mplb').hidden=true;if(!over){over=true;run=false;MP.doneRn=(MP.st&&MP.st.rn)|0}$('ov').hidden=true;mpLobby()}
+  else if(over)mpShow('Starting','The host PC is setting up the lift…',[],false)});
+ ref.child('st').on('value',x=>{const s=x.val();if(!s||!MP||MP.ref!==ref)return;MP.st=s;if(MP.ph=='play'&&over&&!s.et&&(s.rn|0)!==MP.doneRn)guestRestart(s)});
+ ref.child('host').on('value',x=>{if(MP&&MP.ref===ref&&!x.exists()){mpLeave();run=false;over=true;$('mp').hidden=true;$('ot').textContent='Host left';$('om').textContent='The other PC closed the dual lift room.';$('go').textContent='Start shift';$('ov').hidden=false}})}
+function guestRestart(s){MP.lf=s.lf||MP.lf;MP.mine=other(MP.hc);MP.doneRn=-2;startLift(MP.lf);over=false;$('ov').hidden=true;$('mp').hidden=true;$('go').textContent='Start shift';$('mplb').hidden=false;MP.out={lr:0,ud:0,hk:0};MP.ref.child('in').set(MP.out).catch(()=>{});
+ say('Room '+MP.code+': '+DL.short+'. You are on '+DL.cn[MP.mine]+'.',true);run=true;last=performance.now();requestAnimationFrame(gLoop)}
+function guestEnd(s){over=true;run=false;MP.doneRn=s.rn|0;$('mplb').hidden=true;$('ot').textContent=s.et;$('om').textContent=s.em;$('go').textContent='Back to lobby';draw();$('ov').hidden=false}
 function gLoop(t){if(!MP||MP.role!='guest'||over)return;const dt=Math.min(.05,(t-last)/1000)||.016;last=t;const s=MP.st;
  if(s&&(s.lf||'capital')!==MP.lf&&!s.et){guestRestart(s);return}
  if(s&&DL.kind=='tandem'){const k=Math.min(1,dt*12),lp=(a,b)=>a+(b-a)*k;for(const n of['aL','aR','rpL','rpR','tx','cbx'])if(typeof s[n]=='number')Tn[n]=lp(Tn[n],s[n]);

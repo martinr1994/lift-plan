@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lift plan</title>
 <meta name="claude:search" content="A side-view mobile crane operator game with a smoko countdown, prestarts, incident reports, night and rain shifts, a two-crane wind farm rotor drop with a tailing crane, SWMS paperwork, and a first aid cutscene if you touch the power lines. Luff the boom and hoist loads off a truck onto a landing pad across five work areas: a rooftop over power lines, a wharf barge over water, a substation between live gantries, a rail corridor with trains and overhead wiring, and a windy high rise over a public footpath. Watch the load swing, the wind and the load moment indicator, and land gently while the dogman talks on the radio. A crane simulator and physics arcade game.">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffd400,#16140f);--ink:light-dark(#111,#f3efe2)}
@@ -71,12 +74,15 @@ small{display:block;margin-top:14px;font-weight:700}
 .lb li .t{margin-left:auto;font-weight:700;white-space:nowrap}
 .lb li .d{color:#aaa;font-size:13px}
 .lb li.me{color:#ffd400;font-weight:700}
+.nm{display:flex;gap:8px;align-items:center;font-size:14px;margin:0 0 8px}.nm input{flex:1;font:16px Archivo,sans-serif;padding:6px 8px;border-radius:8px;border:0;min-width:0}
+#mpc{font:700 30px Archivo,sans-serif;text-align:center;width:8ch;padding:6px;border-radius:10px;border:3px solid #111;margin:0 0 12px;text-transform:uppercase}
+#mpt{font-size:clamp(26px,5vw,44px)}
 #ctl2{display:none}body.wind #ctl2{display:flex}body.wind .ctl [data-k]{display:none}#ctl2 button{font-size:14px;padding:0 10px}
 </style>
 </head>
 <body>
 <div class="tape"></div>
-<main><div class="layout"><aside class="side"><section class="lb" aria-label="High scores"><h2>High scores · live</h2><p id="his">Loading high scores…</p><ol id="hil"></ol></section><section class="lb" aria-label="Fastest lift"><h2>Fastest lift · live</h2><p id="lbs">Loading leaderboard…</p><ol id="lbl"></ol></section></aside><div class="game">
+<main><div class="layout"><aside class="side"><section class="lb" aria-label="High scores"><h2>High scores · live</h2><label class="nm">Your name <input id="pname" maxlength="20" autocomplete="nickname"></label><p id="his">Loading high scores…</p><ol id="hil"></ol></section><section class="lb" aria-label="Fastest lift"><h2>Fastest lift · live</h2><p id="lbs">Loading leaderboard…</p><ol id="lbl"></ol></section></aside><div class="game">
   <h1>Lift plan</h1>
   <p>Pick each load off the truck and land it on the pad. Every shift is a new site with its own hazards. Gently.</p>
   <div class="hud"><span id="hl">Shift 1</span><span id="ha">Rooftop</span><span id="hs">Score 0</span><span id="hi">Incidents 0/3</span><span id="hb">Best 0</span></div>
@@ -86,7 +92,14 @@ small{display:block;margin-top:14px;font-weight:700}
       <h2 id="ot">Lift plan</h2>
       <p id="om">Right luffs the boom out, left brings it in. Up and down hoist. Space hooks on and releases. Five loads a shift, then it's on to the next site and the wind picks up. Never fly a load over a person: that's an incident. Bumps, hard landings and splashes are near misses and cost points.</p>
       <ul id="ol"></ul>
-      <div class="row"><button id="go">Start shift</button><button id="wfp">Practice wind farm</button></div>
+      <div class="row"><button id="go">Start shift</button><button id="wfp">Practice wind farm</button><button id="mph" hidden>Two-PC dual lift</button></div>
+    </div>
+    <div class="ov" id="mp" hidden>
+      <h2 id="mpt">Two-PC dual lift</h2>
+      <p id="mpm"></p>
+      <input id="mpc" maxlength="8" autocomplete="off" spellcheck="false" aria-label="Room code" hidden>
+      <div class="row" id="mpb"></div>
+      <div class="row" style="margin-top:10px"><button id="mpx">Cancel</button></div>
     </div>
     <div class="ov" id="pre" hidden>
       <h2 id="pt">Prestart</h2>
@@ -140,7 +153,6 @@ small{display:block;margin-top:14px;font-weight:700}
 </div></div></main>
 <script>
 {
-if(!window.claude){document.querySelector('.side').remove();document.querySelector('.layout').style.gridTemplateColumns='minmax(0,1fr)'}
 const $=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d');
 const WW=1000,WH=760,GY=730,PV={x:150,y:610},BL=620,G=700;
 const LOADS={
@@ -214,7 +226,7 @@ function spawn(){if(A.id=='wind'){L={...LOADS['a full rotor'],n:'a full rotor',w
  L={...T,n,w:Math.min(w,11),x:TRK.x+95,y:TRK.y-T.H,i0:inc};hooked=false;landed=true;t0=tm;
  say('Next one is '+n+', '+L.w+' t. Come on down to the truck.',true)}
 function newGame(){cut=null;practice=false;score=0;inc=0;lvl=1;done=0;tm=0;th=.8;rope=60;phi=0;dp=0;tipVx=0;cool=0;msgT=0;over=false;zoneT=-9;LOG=[];nRep=0;gw=0;rg={x:620,v:35,p:0};overW='';nmCool=0;setArea();conditions();tipX=tip().x;spawn();hud()}
-function end(title,msg){run=false;over=true;submitScore();if(score>best){best=score;try{localStorage.setItem('liftBest',best)}catch(e){}}hud();
+function end(title,msg){run=false;over=true;if(MP&&MP.role=='host'){MP.endT=title;MP.endM=msg;setTimeout(()=>{if(MP)MP.ref.child('st').set(mpState()).catch(()=>{})},0)}submitScore();if(score>best){best=score;try{localStorage.setItem('liftBest',best)}catch(e){}}hud();
  LOG.push({site:A.name,what:title+'. '+msg});$('rep').hidden=true;$('pre').hidden=true;$('li').hidden=true;$('sw').hidden=true;$('stop').hidden=true;
  $('ot').textContent=title;$('om').textContent=msg+' Final score '+score+'.';$('go').textContent='New shift';
  $('ol').className='log';$('ol').innerHTML='<li><b>Incident log</b></li>'+LOG.map((l,i)=>'<li>'+(i+1)+'. '+l.site+': '+esc(l.what)+(l.cause?' Cause: '+esc(l.cause)+'.':'')+'</li>').join('');
@@ -267,7 +279,7 @@ function report(what){pause();nRep++;const lg={site:A.name,what};LOG.push(lg);
 $('rc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;LOG[LOG.length-1].cause=b.textContent;
  $('rep').hidden=true;say('Corrective action: '+pick(ACTIONS,1)[0],true);msgT=3;resume()});
 function nearMiss(s){if(nmCool>0)return;nmCool=1.2;score=Math.max(0,score-25);hud();say(s+' Near miss, minus 25.',true);msgT=2.5}
-function incident(s){if(cool>0)return;cool=1.2;inc++;shInc++;hud();say(s,true);if(inc>=3){LOG.push({site:A.name,what:s});end('Stood down','Three incidents. The supervisor has taken your keys and given you a broom.')}else report(s)}
+function incident(s){if(cool>0)return;cool=1.2;inc++;shInc++;hud();say(s,true);if(inc>=3){LOG.push({site:A.name,what:s});end('Stood down','Three incidents. The supervisor has taken your keys and given you a broom.')}else if(MP)LOG.push({site:A.name,what:s});else report(s)}
 function obs(){const o=[BLD,TRK];if(A.zone&&A.zone.kind=='train'&&zOn())o.push({x:A.zone.x+8,w:A.zone.w-16,y:600});return o}
 function loadBox(){return{l:L.x-L.W/2,r:L.x+L.W/2,t:L.y,b:L.y+L.H}}
 function surfaceUnder(b){let s=GY;for(const o of obs())if(b.r>o.x&&b.l<o.x+o.w)s=Math.min(s,o.y);return s}
@@ -349,7 +361,7 @@ function step(dt){
 function o_say(){return['You just tapped the structure. The client is watching.','That was the truck. The driver is filming it.','Contact! Contact! That is a toolbox talk.'][Math.floor(tm)%3]}
 // wind farm rotor drop: 4 px per metre. Numbers from Borger lift studies (LTM 1650-8.1 T5YVEN luffing jib on the hub, LTM 1230-5.1 tailing).
 let W=null,practice=false;
-$('wfp').addEventListener('click',()=>{newGame();practice=true;lvl=2;setArea();conditions();spawn();hud();$('ol').className='';$('ov').hidden=true;prestart()});
+$('wfp').addEventListener('click',()=>{mpLeave();newGame();practice=true;lvl=2;setArea();conditions();spawn();hud();$('ol').className='';$('ov').hidden=true;prestart()});
 const WS=4,WB=176,MPX=590,MPY=684,MBL=208,MBA=84*Math.PI/180,MJL=154,TPX=262,TPY=690,TBL=259,HUB0={x:486,y:410},STAND={x:490,w:56,y:714},CRAD={x:314,w:64,y:720};
 const mFoot=()=>({x:MPX-MBL*Math.cos(MBA),y:MPY-MBL*Math.sin(MBA)});
 function mTip(){const f=mFoot();return{x:f.x-MJL*Math.cos(W.mj),y:f.y-MJL*Math.sin(W.mj)}}
@@ -362,6 +374,7 @@ function stepWind(dt){tm+=dt;cool-=dt;nmCool-=dt;msgT-=dt;if(W.done)return;
  if(!hangry&&smokoLeft()<=0){hangry=true;say('Smoko came and went. Crew is hangry. Everything is slower now.',true)}
  const k=c=>KC[c]?1:0,sf=hangry?.65:1;
  let mL=(k('ArrowLeft')-k('ArrowRight'))*sf,mH=(k('ArrowDown')-k('ArrowUp'))*sf,tL=(k('KeyD')-k('KeyA'))*sf,tH=(k('KeyS')-k('KeyW'))*sf;
+ if(MP&&MP.role=='host'){const me=rawIn(),ot=MP.rin||{lr:0,ud:0},M=MP.mine=='main'?me:ot,Tl=MP.mine=='main'?ot:me;mL=-(M.lr|0)*sf;mH=(M.ud|0)*sf;tL=(Tl.lr|0)*sf;tH=(Tl.ud|0)*sf}
  const wind=Math.max(0,6.3+(lvl>2?.8:0)+2.4*Math.sin(tm*.29)+1.2*Math.sin(tm*1.07+2));W.wind=wind;gust=wind*7.2;
  const air=!W.bolted&&!W.landed,moving=mL||mH||tL||tH;
  if(air&&wind>9){if(!W.hold){W.hold=true;say('Wind is over 9 m/s. All stop. Hold it where it is.',true);msgT=2.5}else if(moving)nearMiss('You kept going over the wind limit. The lift study says 9 m/s, not "about 9".')}
@@ -438,7 +451,7 @@ function drawWind(){const T=mTip(),TT=tTip(),f=mFoot(),h=W.hub,a=W.a,tp={x:h.x-W
  x.strokeStyle='#ffd400';x.lineWidth=14;x.beginPath();x.moveTo(MPX,MPY);x.lineTo(f.x,f.y);x.stroke();
  x.strokeStyle='#e6b800';x.lineWidth=7;x.beginPath();x.moveTo(f.x,f.y);x.lineTo(T.x,T.y);x.stroke();
  x.strokeStyle='#333';x.lineWidth=1;x.beginPath();x.moveTo(f.x,f.y);x.lineTo(f.x+4,f.y-30);x.lineTo(T.x,T.y);x.moveTo(f.x+4,f.y-30);x.lineTo(MPX+40,MPY-24);x.stroke();
- x.font='700 12px Archivo';x.textAlign='center';x.fillStyle='#111';x.fillText('LTM 1650 · 650 t · ARROWS',MPX+30,GY-74);x.fillText('LTM 1230 · TAIL · WASD',TPX,GY-74);
+ x.font='700 12px Archivo';x.textAlign='center';x.fillStyle='#111';const lab=c=>MP?(MP.mine==c?'YOU':'OTHER PC'):(c=='main'?'ARROWS':'WASD');x.fillText('LTM 1650 · 650 t · '+lab('main'),MPX+30,GY-74);x.fillText('LTM 1230 · TAIL · '+lab('tail'),TPX,GY-74);
  if(W.bolted){x.fillStyle=W.lk&&tm-W.lk<2.5&&Math.floor(tm*4)%2?'#e3261b':'#111';x.fillText(W.tailOn?'HUB BOLTS COMING OUT…':'LOCKED TILL THE TAIL IS ON',MPX+30,GY-90)}
  x.strokeStyle='#222';x.lineWidth=2;x.beginPath();x.moveTo(T.x,T.y);x.lineTo(h.x,h.y-20);x.stroke();R('#e3261b',h.x-9,h.y-28,18,12);
  const hk=W.tailOn?tp:{x:TT.x,y:TT.y+W.tr};x.beginPath();x.moveTo(TT.x,TT.y);x.lineTo(hk.x,hk.y);x.stroke();if(!W.tailOn)R('#e3261b',hk.x-6,hk.y-4,12,9);
@@ -483,7 +496,7 @@ function drawCut(){const t=cut.t,rail=cut.rail;x.save();x.scale(2,2);
  R('rgba(17,17,17,.85)',0,344,500,36);x.fillStyle='#ffd400';x.font='700 14px Archivo,sans-serif';x.textAlign='center';x.fillText(cap,250,367);
  if(t>1){x.fillStyle='rgba(17,17,17,.7)';x.font='700 9px Archivo,sans-serif';x.textAlign='right';x.fillText('SPACE OR HOOK BUTTON TO SKIP',492,14)}
  x.restore()}
-function hook(){if(!run)return;if(cut){if(cut.t>1)cut.t=CUT_LEN;return}if(A.id=='wind'){windHook();return}const T=tip(),hx=T.x+rope*Math.sin(phi),hy=T.y+rope*Math.cos(phi);
+function hook(){if(!run)return;if(MP&&MP.role=='guest'){if(MP.mine=='tail'){MP.out.hk=(MP.out.hk|0)+1;MP.ref.child('in').set(MP.out)}else say('The tail operator on the other PC puts the sling on.',true);return}if(cut){if(cut.t>1)cut.t=CUT_LEN;return}if(A.id=='wind'){if(MP&&MP.mine!='tail'){say('The tail operator on the other PC puts the sling on.',true);return}windHook();return}const T=tip(),hx=T.x+rope*Math.sin(phi),hy=T.y+rope*Math.cos(phi);
  if(!hooked){if(Math.abs(hx-L.x)<26&&Math.abs(hy+12-L.y)<22){hooked=true;landed=true;prevB=L.y+L.H;say(L.say||'Hooked on. Take the weight, slow.',true)}else say('You need the hook right down on the load first.',true)}
  else if(landed){
   if(L.y+L.H===BLD.y&&L.x>PAD.x&&L.x<PAD.x+PAD.w){const sec=tm-t0,pts=100+Math.max(0,Math.round((45-sec)*3))+(lvl-1)*25;score+=pts;done++;submitSpeed(sec);
@@ -599,21 +612,21 @@ function drawExtras(){
  x.fillText(left>0?'SMOKO IN '+Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0')+(A.id=='wind'?'   ·   rotor drop':'   ·   lifts '+done+'/5'):'SMOKO MISSED · CREW IS HANGRY',bx,by+14);
  x.textAlign='right';x.fillText((night?'NIGHT ':'')+(rain?'RAIN ':'')+(gw>.05?'TAGLINE '+Math.round(gw*100)+'%':''),bx+bw-44,by+14)}
 const extras={};
-function loop(t){if(!run)return;const dt=Math.min(.033,(t-last)/1000)||.016;last=t;step(dt);draw();if(run)requestAnimationFrame(loop)}
+function loop(t){if(!run)return;const dt=Math.min(.033,(t-last)/1000)||.016;last=t;step(dt);draw();mpTick(dt);if(run)requestAnimationFrame(loop)}
 const KM={ArrowLeft:'in',a:'in',ArrowRight:'out',d:'out',ArrowUp:'up',w:'up',ArrowDown:'down',s:'down'};
-addEventListener('keydown',e=>{const n=KM[e.key]||KM[e.key.toLowerCase?.()];if(n){e.preventDefault();keys[n]=1}
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT'){if(e.key=='Enter'&&e.target.id=='mpc')mpJoin();return}const n=KM[e.key]||KM[e.key.toLowerCase?.()];if(n){e.preventDefault();keys[n]=1}
  else if(/^[cxe]$/i.test(e.key)&&$('ov').hidden){const k=e.key.toLowerCase();k=='c'?cheers():k=='x'?stopBtn():xzToggle()}
- else if(e.key==' '||e.key=='Enter'){if(!$('pre').hidden||!$('rep').hidden||!$('li').hidden||!$('sw').hidden)return;e.preventDefault();if(!$('ov').hidden)$('go').click();else hook()}});
+ else if(e.key==' '||e.key=='Enter'){if(!$('pre').hidden||!$('rep').hidden||!$('li').hidden||!$('sw').hidden||!$('mp').hidden)return;e.preventDefault();if(!$('ov').hidden)$('go').click();else hook()}});
 addEventListener('keyup',e=>{const n=KM[e.key]||KM[e.key.toLowerCase?.()];if(n)keys[n]=0});
 addEventListener('blur',()=>{for(const n in keys)keys[n]=0});
 const KC={},kc=e=>{const k=(e.key||'').toLowerCase();return k.length==1&&k>='a'&&k<='z'?'Key'+k.toUpperCase():e.key};
-addEventListener('keydown',e=>{KC[e.code]=1;KC[kc(e)]=1;if(A&&A.id=='wind'&&/^(Arrow|Key[WASD]$)/.test(kc(e)))e.preventDefault()},true);addEventListener('keyup',e=>{KC[e.code]=0;KC[kc(e)]=0},true);addEventListener('blur',()=>{for(const n in KC)KC[n]=0});
-document.querySelectorAll('#ctl2 [data-c]').forEach(b=>{const c=b.dataset.c,on=e=>{e.preventDefault();KC[c]=1},off=()=>KC[c]=0;
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;KC[e.code]=1;KC[kc(e)]=1;mpInput();if(A&&A.id=='wind'&&/^(Arrow|Key[WASD]$)/.test(kc(e)))e.preventDefault()},true);addEventListener('keyup',e=>{KC[e.code]=0;KC[kc(e)]=0;mpInput()},true);addEventListener('blur',()=>{for(const n in KC)KC[n]=0});
+document.querySelectorAll('#ctl2 [data-c]').forEach(b=>{const c=b.dataset.c,on=e=>{e.preventDefault();KC[c]=1;mpInput()},off=()=>{KC[c]=0;mpInput()};
  b.addEventListener('pointerdown',on);for(const ev of['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,off);b.addEventListener('contextmenu',e=>e.preventDefault())});
 document.querySelectorAll('.ctl [data-k]').forEach(b=>{const n=b.dataset.k,on=e=>{e.preventDefault();keys[n]=1},off=()=>keys[n]=0;
  b.addEventListener('pointerdown',on);for(const ev of['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,off);b.addEventListener('contextmenu',e=>e.preventDefault())});
 $('hk').addEventListener('click',hook);
-$('go').addEventListener('click',()=>{if(over){newGame();$('ol').className='';$('ol').innerHTML=AREAS.map((a,i)=>'<li>'+(i+1)+'. '+a.name+'</li>').join('')}$('ov').hidden=true;prestart()});
+$('go').addEventListener('click',()=>{mpLeave();if(over){newGame();$('ol').className='';$('ol').innerHTML=AREAS.map((a,i)=>'<li>'+(i+1)+'. '+a.name+'</li>').join('')}$('ov').hidden=true;prestart()});
 // live leaderboard: fastest clean lift (truck to pad, no incident during the lift)
 let LBdb=null,meId=null,myBest=Infinity,lbRows=[];
 function lbStatus(){$('lbs').textContent=!LBdb?'Leaderboard needs you signed in to claude.ai.':meId?(myBest<Infinity?'Your best: '+myBest+' s. Clean lifts only: no incident between hook-on and release.':'Land a clean lift to get on the board. Timer runs from when the load is called to when you release it on the pad.'):'Viewing only.'}
@@ -623,7 +636,7 @@ async function lbRender(){const ol=$('lbl');let ps={};try{const u=await window.c
   const a=document.createElement('span');a.textContent=(i+1)+'.';const n=document.createElement('span');n.textContent=(ps[r.id]&&ps[r.id].name)||'Someone';
   const d=document.createElement('span');d.className='d';d.textContent=String(r.load||'')+' · '+String(r.site||'');const t=document.createElement('span');t.className='t';t.textContent=r.t.toFixed(1)+' s';
   li.append(a,n,d,t);return li}))}
-function submitSpeed(sec){if(!LBdb||!meId||L.i0!==inc)return;const t=Math.round(sec*10)/10;if(!(t<myBest))return;const prev=myBest;myBest=t;lbStatus();
+function submitSpeed(sec){if(FB){if(!practice&&L.i0===inc)fbSpeed(sec);return}if(!LBdb||!meId||L.i0!==inc)return;const t=Math.round(sec*10)/10;if(!(t<myBest))return;const prev=myBest;myBest=t;lbStatus();
  LBdb.doc('speed/'+meId).set({t,load:L.n,site:A.name,at:Date.now()}).then(()=>{say('New personal best, '+t+' s. You are on the board.',true);msgT=2.5}).catch(()=>{myBest=prev;lbStatus();$('lbs').textContent+=' (Your time could not be saved.)'})}
 (async()=>{const to=setTimeout(()=>{if(!LBdb)$('lbs').textContent='Leaderboard is taking a while to load.'},10000);
  try{const db=await window.claude?.use?.('db');if(!db){clearTimeout(to);lbStatus();return}LBdb=db;
@@ -640,7 +653,7 @@ async function hiRender(){const ol=$('hil');let ps={};try{const u=await window.c
   const a=document.createElement('span');a.textContent=(i+1)+'.';const n=document.createElement('span');n.textContent=(ps[r.id]&&ps[r.id].name)||'Someone';
   const d=document.createElement('span');d.className='d';d.textContent='Shift '+(r.shift|0)+' · '+String(r.site||'');const t=document.createElement('span');t.className='t';t.textContent=String(Math.round(r.s));
   li.append(a,n,d,t);return li}))}
-function submitScore(){if(practice||!LBdb||!meId||!hiReady||!(score>myHi))return;const prev=myHi;myHi=score;$('his').textContent='Your best: '+myHi+'.';
+function submitScore(){if(practice)return;if(FB)return fbScore();if(!LBdb||!meId||!hiReady||!(score>myHi))return;const prev=myHi;myHi=score;$('his').textContent='Your best: '+myHi+'.';
  LBdb.doc('scores/'+meId).set({s:score,n:-score,shift:lvl,site:A.name,at:Date.now()}).catch(()=>{myHi=prev;$('his').textContent='Your score could not be saved.'})}
 (async()=>{const to=setTimeout(()=>{if(!hiReady)$('his').textContent='High scores are taking a while to load.'},10000);
  try{const db=await window.claude?.use?.('db');if(!db){clearTimeout(to);$('his').textContent='High scores need you signed in to claude.ai.';return}
@@ -650,6 +663,77 @@ function submitScore(){if(practice||!LBdb||!meId||!hiReady||!(score>myHi))return
   db.collection('scores').orderBy('n').limit(10).onSnapshot(q=>{clearTimeout(to);hiRows=q.docs.map(d=>({id:d.id,...d.data()})).filter(r=>typeof r.s=='number'&&r.s>0);
    const m=hiRows.find(r=>r.id===me);if(m)myHi=Math.max(myHi,m.s);$('his').textContent=me?(myHi>0?'Your best: '+myHi+'. Posts when you finish a shift or the game ends.':'Finish a shift or end a game to post your score.'):'Viewing only.';hiRender()},()=>{clearTimeout(to);$('his').textContent='High scores unavailable right now.'})
  }catch(e){clearTimeout(to);$('his').textContent='High scores unavailable right now.'}})();
+// ---- Firebase: leaderboards + two-PC dual lift (GitHub Pages copy only) ----
+const FBC={apiKey:'AIzaSyBdowNb1N2LY0ODCI9AofnLyOBg9MMJgts',authDomain:'lift-plan-7d64b.firebaseapp.com',databaseURL:'https://lift-plan-7d64b-default-rtdb.asia-southeast1.firebasedatabase.app',projectId:'lift-plan-7d64b',appId:'1:808351490467:web:cf23aa8e9c888df5807a16'};
+let FB=null,fbUid=null,MP=null,fbHi=0,fbBest=Infinity;
+const fbReady=(async()=>{if(window.claude||!window.firebase)return null;try{firebase.initializeApp(FBC);const c=await firebase.auth().signInAnonymously();fbUid=c.user.uid;FB=firebase.database();return FB}catch(e){console.warn('Firebase offline',e);return null}})();
+const TS=()=>firebase.database.ServerValue.TIMESTAMP;
+const pname=()=>($('pname').value||'').trim().slice(0,20);
+try{$('pname').value=localStorage.getItem('liftName')||''}catch(e){}
+$('pname').addEventListener('change',()=>{try{localStorage.setItem('liftName',pname())}catch(e){}});
+function fbList(ol,rows,fmt,empty){if(!rows.length){const li=document.createElement('li');li.className='empty';li.textContent=empty;ol.replaceChildren(li);return}
+ ol.replaceChildren(...rows.map((r,i)=>{const li=document.createElement('li');if(r.id===fbUid)li.className='me';const [dd,tt]=fmt(r);
+  const a=document.createElement('span');a.textContent=(i+1)+'.';const n=document.createElement('span');n.textContent=String(r.name||'Someone');
+  const d=document.createElement('span');d.className='d';d.textContent=dd;const t=document.createElement('span');t.className='t';t.textContent=tt;li.append(a,n,d,t);return li}))}
+function fbScore(){if(!(score>fbHi))return;if(!pname()){$('his').textContent='Type your name above to get on the board.';return}const prev=fbHi;fbHi=score;
+ FB.ref('scores/'+fbUid).set({s:score,n:-score,name:pname(),shift:lvl,site:A.name,at:TS()}).then(()=>{$('his').textContent='Your best: '+fbHi+'.'}).catch(()=>{fbHi=prev;$('his').textContent='Your score could not be saved.'})}
+function fbSpeed(sec){const t=Math.round(sec*10)/10;if(!(t<fbBest)||t<=1)return;if(!pname()){$('lbs').textContent='Type your name in High scores to get on the board.';return}const prev=fbBest;fbBest=t;
+ FB.ref('speed/'+fbUid).set({t,name:pname(),load:L.n,site:A.name,at:TS()}).then(()=>{say('New personal best, '+t+' s. You are on the board.',true);msgT=2.5;$('lbs').textContent='Your best: '+t+' s.'}).catch(()=>{fbBest=prev})}
+fbReady.then(db=>{if(!db){if(!window.claude){document.querySelector('.side').remove();document.querySelector('.layout').style.gridTemplateColumns='minmax(0,1fr)'}return}
+ $('mph').hidden=false;$('his').textContent='Finish a shift or end a game to post your score.';$('lbs').textContent='Land a clean lift to get on the board.';
+ db.ref('scores/'+fbUid).get().then(s=>{const v=s.val();if(v&&typeof v.s=='number'){fbHi=v.s;$('his').textContent='Your best: '+fbHi+'.'}}).catch(()=>{});
+ db.ref('speed/'+fbUid).get().then(s=>{const v=s.val();if(v&&typeof v.t=='number'){fbBest=v.t;$('lbs').textContent='Your best: '+fbBest+' s.'}}).catch(()=>{});
+ db.ref('scores').orderByChild('n').limitToFirst(10).on('value',s=>{const r=[];s.forEach(c=>{const v=c.val();if(v&&typeof v.s=='number')r.push({id:c.key,...v})});
+  fbList($('hil'),r,v=>['Shift '+(v.shift|0)+' · '+String(v.site||''),String(Math.round(v.s))],'No scores yet. Finish a shift to get on the board.')},()=>{$('his').textContent='High scores unavailable right now.'});
+ db.ref('speed').orderByChild('t').limitToFirst(10).on('value',s=>{const r=[];s.forEach(c=>{const v=c.val();if(v&&typeof v.t=='number')r.push({id:c.key,...v})});
+  fbList($('lbl'),r,v=>[String(v.load||'')+' · '+String(v.site||''),v.t.toFixed(1)+' s'],'No lifts on the board yet. Be first.')},()=>{$('lbs').textContent='Leaderboard unavailable right now.'})});
+// two-PC dual lift: the host PC runs the lift; the other PC sends its stick and gets the cranes back 10 times a second
+const other=c=>c=='main'?'tail':'main',craneName=c=>c=='main'?'the 650 on the hub':'the tail crane';
+function rawIn(){const k=c=>KC[c]?1:0;return{lr:Math.sign(k('ArrowRight')+k('KeyD')-k('ArrowLeft')-k('KeyA')),ud:Math.sign(k('ArrowDown')+k('KeyS')-k('ArrowUp')-k('KeyW'))}}
+function mpInput(){if(!MP||MP.role!='guest')return;const r=rawIn();if(r.lr!==MP.out.lr||r.ud!==MP.out.ud){MP.out.lr=r.lr;MP.out.ud=r.ud;MP.ref.child('in').set(MP.out).catch(()=>{})}}
+function mpShow(t,m,btns,inp){$('mpt').textContent=t;$('mpm').textContent=m;$('mpb').replaceChildren(...btns.map(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.addEventListener('click',f);return b}));
+ $('mpc').hidden=!inp;$('ov').hidden=true;$('mp').hidden=false;if(inp)$('mpc').focus();else{const b=$('mpb').querySelector('button');if(b)b.focus()}}
+function mpMenu(){mpShow('Two-PC dual lift','One PC hosts and gets a room code. The other PC joins with that code. Each of you drives one crane with the arrow keys or WASD, and the tail operator puts the sling on with Space.',[['Host: I drive the 650',()=>mpHost('main')],['Host: I drive the tail crane',()=>mpHost('tail')],['Join with a code',mpJoinUI]],false)}
+function mpLeave(){if(!MP)return;const m=MP;MP=null;try{for(const c of['st','in','guest','gon','host'])m.ref.child(c).off();if(m.role=='host')m.ref.remove();else{m.ref.child('guest').remove();m.ref.child('gon').remove()}}catch(e){}}
+$('mph').addEventListener('click',mpMenu);
+$('mpx').addEventListener('click',()=>{const playing=MP&&MP.on&&!over;mpLeave();$('mp').hidden=true;if(playing){pause();over=true;$('ot').textContent='Dual lift closed';$('om').textContent='You left the dual lift.'}$('ov').hidden=false});
+async function mpHost(mine){const db=await fbReady;if(!db)return;mpLeave();const code=Array.from({length:4},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
+ const ref=db.ref('rooms/'+code);try{await ref.set({host:fbUid,hc:mine,at:TS()})}catch(e){mpShow('Could not make a room','Try again in a moment.',[['Back',mpMenu]],false);return}
+ ref.onDisconnect().remove();MP={role:'host',code,ref,mine,rin:{lr:0,ud:0,hk:0},lastHk:0,on:false};
+ mpShow('Room code: '+code,'Read this code out to the other operator. Waiting for them to join. You will drive '+craneName(mine)+'.',[],false);
+ ref.child('guest').on('value',s=>{if(s.val()&&MP&&MP.ref===ref&&!MP.on){MP.on=true;mpStartHost()}});
+ ref.child('in').on('value',s=>{const v=s.val();if(v&&MP&&MP.ref===ref){MP.rin=v;if((v.hk|0)<MP.lastHk)MP.lastHk=v.hk|0}});
+ ref.child('gon').on('value',s=>{if(!MP||MP.ref!==ref||!MP.on||over)return;
+  if(s.val()){if(MP.paused){MP.paused=false;$('mp').hidden=true;resume();say('The other operator is back on.',true)}}
+  else if(run){pause();MP.paused=true;mpShow('Other operator dropped off','The lift is paused. They can rejoin with code '+MP.code+'.',[],false)}})}
+function mpStartHost(){newGame();practice=true;lvl=2;setArea();conditions();spawn();hud();$('ol').className='';$('mp').hidden=true;$('ov').hidden=true;shT0=tm;
+ say('Linked up in room '+MP.code+'. You are on '+craneName(MP.mine)+'. Tail crane hooks on first.',true);msgT=3;MP.sendT=0;resume()}
+function mpState(){return{mj:W.mj,tb:W.tb,tr:W.tr,mr:W.mr,a:W.a,hx:W.hub.x,hy:W.hub.y,to:W.tailOn?1:0,bo:W.bolted?1:0,la:W.landed?1:0,wi:W.wind,ho:W.hold?1:0,sd:W.side,lm:W.lm,lt:W.lt,ml:W.mLoad,tl:W.tLoad,rm:W.rM,rt:W.rT,lk:W.lk||0,
+ tm,shT0,shLim,msg:$('rd').textContent,inc,score,et:MP.endT||'',em:MP.endM||''}}
+function mpTick(dt){if(!MP||MP.role!='host'||!MP.on)return;
+ if(MP.mine=='main'&&(MP.rin.hk|0)>MP.lastHk){MP.lastHk=MP.rin.hk|0;if(A.id=='wind'&&run)windHook()}
+ MP.sendT=(MP.sendT||0)-dt;if(MP.sendT<=0&&W){MP.sendT=.1;MP.ref.child('st').set(mpState()).catch(()=>{})}}
+function mpJoinUI(){mpShow('Join a dual lift','Type the room code from the other PC.',[['Join',mpJoin]],true);$('mpc').value=''}
+async function mpJoin(){const db=await fbReady;if(!db||$('mp').hidden||$('mpc').hidden)return;const code=($('mpc').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);if(code.length<4)return;
+ mpLeave();const ref=db.ref('rooms/'+code);let v=null;try{v=(await ref.get()).val()}catch(e){}
+ if(!v){mpShow('No room '+code,'Check the code with the other operator.',[['Try again',mpJoinUI]],false);return}
+ if(v.guest&&v.guest!==fbUid){mpShow('Room '+code+' is full','Someone is already driving the other crane.',[['Back',mpMenu]],false);return}
+ try{await ref.update({guest:fbUid,gon:true,in:{lr:0,ud:0,hk:0}})}catch(e){mpShow('Could not join '+code,'Try again.',[['Back',mpMenu]],false);return}
+ ref.child('guest').onDisconnect().remove();ref.child('gon').onDisconnect().remove();
+ MP={role:'guest',code,ref,mine:other(v.hc),out:{lr:0,ud:0,hk:0},st:null,on:true};
+ newGame();practice=true;lvl=2;setArea();conditions();spawn();hud();$('ol').className='';$('mp').hidden=true;$('ov').hidden=true;
+ say('Joined room '+code+'. You are on '+craneName(MP.mine)+'.',true);
+ ref.child('st').on('value',x=>{const s=x.val();if(s&&MP&&MP.ref===ref)MP.st=s});
+ ref.child('host').on('value',x=>{if(MP&&MP.ref===ref&&!x.exists()&&!over){mpLeave();run=false;over=true;$('ot').textContent='Host left';$('om').textContent='The other PC closed the dual lift.';$('go').textContent='New shift';$('ov').hidden=false}});
+ run=true;last=performance.now();requestAnimationFrame(gLoop)}
+function gLoop(t){if(!MP||MP.role!='guest'||over)return;const dt=Math.min(.05,(t-last)/1000)||.016;last=t;const s=MP.st;
+ if(s){const k=Math.min(1,dt*12),lp=(a,b)=>a+(b-a)*k;W.mj=lp(W.mj,s.mj);W.tb=lp(W.tb,s.tb);W.tr=lp(W.tr,s.tr);W.mr=lp(W.mr,s.mr);W.a=lp(W.a,s.a);W.hub={x:lp(W.hub.x,s.hx),y:lp(W.hub.y,s.hy)};
+  W.tailOn=!!s.to;W.bolted=!!s.bo;W.landed=!!s.la;W.wind=s.wi;W.hold=!!s.ho;W.side=s.sd;W.lm=s.lm;W.lt=s.lt;W.mLoad=s.ml;W.tLoad=s.tl;W.rM=s.rm;W.rT=s.rt;W.lk=s.lk;tm=s.tm;shT0=s.shT0;shLim=s.shLim;
+  if(inc!==s.inc||score!==s.score){inc=s.inc;score=s.score;hud()}
+  if(s.msg&&$('rd').textContent!==s.msg)$('rd').textContent=s.msg;
+  if(s.et){over=true;run=false;$('ot').textContent=s.et;$('om').textContent=s.em;$('go').textContent='New shift';mpLeave();draw();$('ov').hidden=false;return}}
+ draw();requestAnimationFrame(gLoop)}
+
 const H=window.claude?.hot;
 H?.snapshot?.(()=>({score,inc,lvl,done}));
 function start(d){newGame();

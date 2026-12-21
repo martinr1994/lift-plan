@@ -8,7 +8,9 @@
     },
     "scores": {
       ".read": true,
-      ".indexOn": ["n"],
+      ".indexOn": [
+        "n"
+      ],
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.child('s').isNumber() && newData.child('s').val() < 100000 && newData.child('name').isString() && newData.child('name').val().length <= 24"
@@ -16,10 +18,18 @@
     },
     "speed": {
       ".read": true,
-      ".indexOn": ["t"],
+      ".indexOn": [
+        "t"
+      ],
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.child('t').isNumber() && newData.child('t').val() > 1 && newData.child('name').isString() && newData.child('name').val().length <= 24"
+      }
+    },
+    "sites": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && $code.length <= 8"
       }
     }
   }

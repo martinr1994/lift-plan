@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hardstand</title>
+<meta name="description" content="A first-person earthmoving game. Cut, fill, push and roll a level crane hardstand on a wind farm hillside with an excavator, dump truck, dozer and roller, alone or with up to three mates online.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#111;color:#fff;font:15px/1.45 Archivo,system-ui,sans-serif}
+canvas{display:block}
+#menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(17,17,17,.86);z-index:5;padding:16px;overflow:auto}
+#menu .box{max-width:620px;width:100%;background:#16140f;border:4px solid #ffd400;box-shadow:8px 8px 0 #000;padding:22px 24px}
+h1{font:400 clamp(34px,7vw,56px)/1 'Archivo Black',sans-serif;color:#ffd400;margin:0 0 6px}
+#menu p{margin:0 0 12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+button{font:700 16px Archivo,sans-serif;min-height:46px;padding:0 18px;border:3px solid #111;background:#e3261b;color:#fff;border-radius:999px;cursor:pointer}
+button.alt{background:#ffd400;color:#111}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input{font:16px Archivo,sans-serif;padding:9px 12px;border-radius:10px;border:0;min-width:0}
+#code{width:7em;text-transform:uppercase;font-weight:700;letter-spacing:.1em}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin-top:12px;color:#ddd}
+.keys b{color:#ffd400}
+#msg{min-height:1.4em;color:#ffd400;font-weight:700}
+a{color:#ffd400}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:2}
+#cross{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid rgba(255,255,255,.85);border-radius:50%}
+.panel{position:absolute;background:rgba(17,17,17,.8);padding:10px 14px;border-radius:10px;font-size:14px}
+#info{left:12px;top:12px;min-width:250px}
+#info b,#goal b{color:#ffd400}
+#goal{right:12px;top:12px;min-width:250px;text-align:right}
+.bar{height:10px;background:#333;border-radius:5px;margin:4px 0 8px;overflow:hidden}
+.bar i{display:block;height:100%;background:#1aa34a;width:0}
+#tip{left:50%;bottom:14px;transform:translateX(-50%);text-align:center;max-width:90vw}
+#toast{left:50%;top:22%;transform:translateX(-50%);font:400 clamp(20px,4vw,34px) 'Archivo Black',sans-serif;color:#ffd400;background:rgba(17,17,17,.85);display:none;text-align:center}
+#plist{right:12px;bottom:14px;font-size:13px}
+</style>
+</head>
+<body>
+<div id="menu"><div class="box">
+  <h1>Hardstand</h1>
+  <p>The 650 arrives tomorrow. The crane pad on this hillside has to be cut, filled and rolled level to the design height first. Grab a machine.</p>
+  <div class="row"><label>Your name <input id="name" maxlength="20" autocomplete="nickname"></label></div>
+  <div class="row"><button id="solo" class="alt">Play solo</button><button id="host">Host a site</button><input id="code" maxlength="6" placeholder="CODE" aria-label="Site code"><button id="join">Join</button></div>
+  <div id="msg" aria-live="polite"></div>
+  <div class="keys">
+    <b>Mouse</b><span>Look (click the game to grab the mouse, Esc to let go)</span>
+    <b>W A S D</b><span>Walk, or drive the machine you are in. Shift runs. Space jumps.</span>
+    <b>E</b><span>Get in or out of the machine you are looking at</span>
+    <b>Excavator</b><span>Look to slew. Left click digs where you aim, right click dumps (aim at the truck tray to load it).</span>
+    <b>Dozer</b><span>Hold left click to put the blade down. Q / Z raise and lower the blade.</span>
+    <b>Dump truck</b><span>Hold F or left click to tip the tray.</span>
+    <b>Roller</b><span>Drive over the pad to roll it.</span>
+    <b>Goal</b><span>Inside the pegs: level within 100 mm of design, then rolled. The GPS readout tells you cut or fill.</span>
+  </div>
+  <p style="margin-top:14px"><a href="./">◀ Back to Lift plan</a></p>
+</div></div>
+<div id="hud" hidden>
+  <div id="cross"></div>
+  <div class="panel" id="info"></div>
+  <div class="panel" id="goal"></div>
+  <div class="panel" id="tip"></div>
+  <div class="panel" id="plist"></div>
+  <div class="panel" id="toast"></div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const $=id=>document.getElementById(id);
+// ---------------- terrain ----------------
+const N=121,HALF=60,PAD=9,TOL=.1;
+const H=new Float32Array(N*N),TCH=new Uint8Array(N*N),CMP=new Uint8Array(N*N);
+const gi=(x,z)=>z*N+x;
+const h0=(X,Z)=>2.4*Math.sin(X*.045+1)*Math.cos(Z*.038)+.9*Math.sin(X*.13+Z*.09)+.5*Math.cos(Z*.11-X*.05)+.045*X;
+for(let z=0;z<N;z++)for(let x=0;x<N;x++)H[gi(x,z)]=h0(x-HALF,z-HALF);
+let DES=0;{let s=0,c=0;for(let z=-PAD;z<=PAD;z++)for(let x=-PAD;x<=PAD;x++){s+=H[gi(x+HALF,z+HALF)];c++}DES=Math.round(s/c*10)/10}
+function hAt(X,Z){const fx=Math.max(0,Math.min(N-1.001,X+HALF)),fz=Math.max(0,Math.min(N-1.001,Z+HALF)),x=Math.floor(fx),z=Math.floor(fz),u=fx-x,v=fz-z;
+ return H[gi(x,z)]*(1-u)*(1-v)+H[gi(x+1,z)]*u*(1-v)+H[gi(x,z+1)]*(1-u)*v+H[gi(x+1,z+1)]*u*v}
+let dirty=true;
+function cellsIn(cx,cz,r,f){const x0=Math.max(0,Math.floor(cx-r+HALF)),x1=Math.min(N-1,Math.ceil(cx+r+HALF)),z0=Math.max(0,Math.floor(cz-r+HALF)),z1=Math.min(N-1,Math.ceil(cz+r+HALF));
+ for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++)f(x,z,x-HALF,z-HALF)}
+function applyOp(o){
+ if(o.t==='c'){const L=[];let ws=0;cellsIn(o.x,o.z,o.r,(x,z,X,Z)=>{const d=Math.hypot(X-o.x,Z-o.z);if(d<o.r){const w=1-d/o.r;L.push([gi(x,z),w]);ws+=w}});
+  if(!ws)return;for(const[i,w]of L){const dh=o.v*w/ws;H[i]+=dh;TCH[i]=1;if(Math.abs(dh)>.015)CMP[i]=0}}
+ else if(o.t==='l'){const fx=Math.sin(o.y),fz=Math.cos(o.y),rx=Math.cos(o.y),rz=-Math.sin(o.y),cx=o.x+fx*2.6,cz=o.z+fz*2.6,blade=[],berm=[];let V=0;
+  cellsIn(cx+fx,cz+fz,4,(x,z,X,Z)=>{const u=(X-cx)*rx+(Z-cz)*rz,w=(X-cx)*fx+(Z-cz)*fz;if(Math.abs(u)<=1.9){if(w>=-1&&w<=1)blade.push(gi(x,z));else if(w>1&&w<=2.3)berm.push(gi(x,z))}});
+  for(const i of blade)if(H[i]>o.h){V+=H[i]-o.h;H[i]=o.h;TCH[i]=1;CMP[i]=0}
+  for(const i of blade)if(H[i]<o.h-.02&&V>0){const a=Math.min(o.h-H[i],V);H[i]+=a;V-=a;TCH[i]=1;CMP[i]=0}
+  if(V>0&&berm.length){const a=V/berm.length;for(const i of berm){H[i]+=a;TCH[i]=1;CMP[i]=0}}}
+ else if(o.t==='r'){const L=[];cellsIn(o.x,o.z,1.3,(x,z,X,Z)=>{if(x>0&&z>0&&x<N-1&&z<N-1&&Math.hypot(X-o.x,Z-o.z)<1.3)L.push([x,z])});
+  const nv=L.map(([x,z])=>{const i=gi(x,z),av=(H[i-1]+H[i+1]+H[i-N]+H[i+N])/4;return .75*H[i]+.25*av});
+  L.forEach(([x,z],k)=>{const i=gi(x,z);H[i]=nv[k];CMP[i]=1;TCH[i]=1})}
+ dirty=true}
+// ---------------- three.js scene ----------------
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(2,devicePixelRatio));R.setSize(innerWidth,innerHeight);document.body.prepend(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color(0x9cc8ea);S.fog=new THREE.Fog(0x9cc8ea,70,190);
+const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,400);cam.rotation.order='YXZ';
+S.add(new THREE.HemisphereLight(0xdff1ff,0x5a4a32,1.1));const sun=new THREE.DirectionalLight(0xfff3dd,1.5);sun.position.set(40,80,25);S.add(sun);
+addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
+const tg=new THREE.BufferGeometry(),pos=new Float32Array(N*N*3),col=new Float32Array(N*N*3),idx=[];
+for(let z=0;z<N;z++)for(let x=0;x<N;x++){const i=gi(x,z);pos[i*3]=x-HALF;pos[i*3+2]=z-HALF}
+for(let z=0;z<N-1;z++)for(let x=0;x<N-1;x++){const a=gi(x,z),b=a+1,c=a+N,d=c+1;idx.push(a,c,b,b,c,d)}
+tg.setIndex(idx);tg.setAttribute('position',new THREE.BufferAttribute(pos,3));tg.setAttribute('color',new THREE.BufferAttribute(col,3));
+S.add(new THREE.Mesh(tg,new THREE.MeshLambertMaterial({vertexColors:true})));
+const noise=i=>((Math.sin(i*12.9898)*43758.5453)%1+1)%1;
+function rebuild(){for(let z=0;z<N;z++)for(let x=0;x<N;x++){const i=gi(x,z),X=x-HALF,Z=z-HALF,n=noise(i)*.06;pos[i*3+1]=H[i];let r,g,b;
+  const onPad=Math.abs(X)<=PAD&&Math.abs(Z)<=PAD,lev=onPad&&Math.abs(H[i]-DES)<=TOL;
+  if(CMP[i]){r=.6+n;g=.55+n;b=.43+n;if(lev){r=.72;g=.69;b=.56}}else if(TCH[i]){r=.46+n;g=.33+n;b=.21+n;if(lev){r=.55;g=.45;b=.3}}else{r=.29+n;g=.46+n;b=.2}
+  col[i*3]=r;col[i*3+1]=g;col[i*3+2]=b}
+ tg.attributes.position.needsUpdate=true;tg.attributes.color.needsUpdate=true;tg.computeVertexNormals();dirty=false}
+// pad pegs + string line + design plane
+{const m=new THREE.MeshLambertMaterial({color:0xff6a00}),pts=[[-PAD,-PAD],[PAD,-PAD],[PAD,PAD],[-PAD,PAD]];
+ for(const[x,z]of pts){const p=new THREE.Mesh(new THREE.BoxGeometry(.12,1.6,.12),m);p.position.set(x,hAt(x,z)+.5,z);S.add(p)}
+ const lg=new THREE.BufferGeometry().setFromPoints([...pts,pts[0]].map(([x,z])=>new THREE.Vector3(x,DES+.6,z)));S.add(new THREE.Line(lg,new THREE.LineBasicMaterial({color:0xff3300})));
+ const pl=new THREE.Mesh(new THREE.PlaneGeometry(PAD*2,PAD*2),new THREE.MeshBasicMaterial({color:0x2bd46a,transparent:true,opacity:.18,depthWrite:false}));pl.rotation.x=-Math.PI/2;pl.position.y=DES;S.add(pl)}
+// scenery: trees, distant turbines
+{const tm=new THREE.MeshLambertMaterial({color:0x2f5e2a}),trm=new THREE.MeshLambertMaterial({color:0x5b4128});
+ for(let k=0;k<70;k++){const a=noise(k+1)*6.283,d=28+noise(k+7)*28,x=Math.cos(a)*d,z=Math.sin(a)*d;if(Math.abs(x)<HALF-2&&Math.abs(z)<HALF-2){const t=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,2.4),trm),c=new THREE.Mesh(new THREE.ConeGeometry(1.5,4.2,7),tm);const y=hAt(x,z);t.position.set(x,y+1.2,z);c.position.set(x,y+4.2,z);S.add(t,c)}}
+ const wm=new THREE.MeshLambertMaterial({color:0xf2f4f5});for(const[x,z,s]of[[-140,-90,1],[120,-130,1.2],[160,60,.9],[-90,150,1.1]]){const g=new THREE.Group(),tw=new THREE.Mesh(new THREE.CylinderGeometry(1*s,1.8*s,80*s),wm);tw.position.y=40*s;g.add(tw);
+  const hub=new THREE.Group();hub.position.y=80*s;for(let b=0;b<3;b++){const bl=new THREE.Mesh(new THREE.BoxGeometry(1.4*s,36*s,.5*s),wm);bl.position.y=18*s;const p=new THREE.Group();p.rotation.z=b*2.094;p.add(bl);hub.add(p)}g.add(hub);g.userData.hub=hub;g.position.set(x,0,z);S.add(g);(window.__turb=window.__turb||[]).push(hub)}}
+// ---------------- machines ----------------
+const Y=new THREE.MeshLambertMaterial({color:0xf2b705}),K=new THREE.MeshLambertMaterial({color:0x222222}),GL=new THREE.MeshLambertMaterial({color:0x9fd0e8,transparent:true,opacity:.35}),DIRT=new THREE.MeshLambertMaterial({color:0x6b4a2c});
+const box=(w,h,d,m,x,y,z,p)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);p.add(o);return o};
+const wheel=(r,w,x,y,z,p)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,w,14),K);o.rotation.z=Math.PI/2;o.position.set(x,y,z);p.add(o);return o};
+function cabOn(p,x,y,z){box(1.6,1.5,1.6,GL,x,y,z,p);box(1.7,.12,1.7,Y,x,y+.8,z,p)}
+const DEF=[{id:'ex',type:'ex',name:'Excavator',x:-7,z:17,yaw:Math.PI,max:2.6},{id:'tr',type:'tr',name:'Dump truck',x:5,z:19,yaw:Math.PI,max:9},{id:'dz',type:'dz',name:'Dozer',x:-15,z:-5,yaw:Math.PI/2,max:3.6},{id:'ro',type:'ro',name:'Roller',x:15,z:-8,yaw:-Math.PI/2,max:4}];
+const VE={};
+for(const d of DEF){const g=new THREE.Group(),v={...d,spd:0,ly:0,load:0,bl:0,bd:0,tip:0,o:null,mesh:g,parts:{}};
+ if(d.type=='ex'){box(.7,.8,4.2,K,-1.15,.4,0,g);box(.7,.8,4.2,K,1.15,.4,0,g);const up=new THREE.Group();up.position.y=.9;g.add(up);box(2.8,1.1,3.2,Y,0,.6,-.3,up);cabOn(up,.6,1.9,.6);box(2.6,.9,.9,K,0,.8,-1.8,up);
+  const boom=new THREE.Mesh(new THREE.BoxGeometry(.45,.45,1),Y),stick=new THREE.Mesh(new THREE.BoxGeometry(.35,.35,1),Y),bk=new THREE.Mesh(new THREE.BoxGeometry(1.1,.7,.8),K);S.add(boom,stick,bk);
+  const fill=new THREE.Mesh(new THREE.BoxGeometry(.9,.3,.6),DIRT);bk.add(fill);fill.position.y=.35;v.parts={up,boom,stick,bk,fill};v.seat=[.6,2.5,.55];v.aim=null}
+ else if(d.type=='tr'){box(2.4,1.6,1.8,Y,0,1.6,2.6,g);cabOn(g,0,2.9,2.7);box(2.4,.3,6.4,K,0,.8,-.4,g);const tray=new THREE.Group();tray.position.set(0,1.1,-3.4);g.add(tray);
+  box(2.5,.2,4.6,Y,0,0,2.3,tray);box(.15,1.3,4.6,Y,-1.2,.7,2.3,tray);box(.15,1.3,4.6,Y,1.2,.7,2.3,tray);box(2.5,1.3,.15,Y,0,.7,4.6,tray);
+  const heap=box(2.2,1,4.2,DIRT,0,.2,2.3,tray);heap.scale.y=.01;for(const z of[2.4,-1.2,-2.8])for(const x of[-1.25,1.25])wheel(.65,.5,x,.65,z,g);v.parts={tray,heap};v.seat=[.45,3.15,2.6]}
+ else if(d.type=='dz'){box(.6,.8,3.4,K,-1.1,.4,0,g);box(.6,.8,3.4,K,1.1,.4,0,g);box(1.8,1.3,3.2,Y,0,1.3,-.2,g);cabOn(g,0,2.6,-.6);const blade=box(3.8,1.1,.3,Y,0,.55,2.4,g);v.parts={blade};v.seat=[0,3.05,-.5]}
+ else{box(2.2,.9,2.6,Y,0,1.2,-1,g);cabOn(g,0,2.4,-1);const dr=new THREE.Mesh(new THREE.CylinderGeometry(.75,.75,2.1,16),new THREE.MeshLambertMaterial({color:0x8a8f94}));dr.rotation.z=Math.PI/2;dr.position.set(0,.75,1.6);g.add(dr);
+  wheel(.7,.5,-.9,.7,-1.6,g);wheel(.7,.5,.9,.7,-1.6,g);v.seat=[0,2.85,-1]}
+ S.add(g);VE[d.id]=v}
+function poseVeh(v){const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw),rx=Math.cos(v.yaw),rz=-Math.sin(v.yaw),L=1.6,W=1.1;
+ const hf=hAt(v.x+fx*L,v.z+fz*L),hb=hAt(v.x-fx*L,v.z-fz*L),hr=hAt(v.x+rx*W,v.z+rz*W),hl=hAt(v.x-rx*W,v.z-rz*W);
+ v.y=(hf+hb+hr+hl)/4;v.mesh.position.set(v.x,v.y,v.z);v.mesh.rotation.set(0,0,0);v.mesh.rotation.order='YXZ';v.mesh.rotation.y=v.yaw;v.mesh.rotation.x=-Math.atan2(hf-hb,2*L);v.mesh.rotation.z=Math.atan2(hr-hl,2*W)}
+// ---------------- people ----------------
+const ME={x:0,y:0,z:26,vy:0,yaw:Math.PI,pitch:-.1,veh:null};ME.y=hAt(ME.x,ME.z);
+function avatar(name){const g=new THREE.Group(),hv=new THREE.MeshLambertMaterial({color:0xff7a00});box(.5,.8,.3,hv,0,1.15,0,g);box(.5,.75,.28,new THREE.MeshLambertMaterial({color:0x1d3557}),0,.38,0,g);
+ const hd=new THREE.Mesh(new THREE.SphereGeometry(.17,10,8),new THREE.MeshLambertMaterial({color:0xf1c27d}));hd.position.y=1.72;g.add(hd);const ht=new THREE.Mesh(new THREE.SphereGeometry(.2,10,6,0,6.3,0,1.6),new THREE.MeshLambertMaterial({color:0xffffff}));ht.position.y=1.78;g.add(ht);
+ const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='bold 34px Archivo,sans-serif';x.textAlign='center';x.fillStyle='rgba(0,0,0,.55)';x.fillRect(0,8,256,48);x.fillStyle='#ffd400';x.fillText(String(name).slice(0,16),128,44);
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));sp.scale.set(2,.5,1);sp.position.y=2.4;g.add(sp);S.add(g);return g}
+// ---------------- input ----------------
+const KEY={};let lmb=false,rmb=false,locked=false;
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;KEY[e.code]=1;if(e.code=='KeyE'&&started)toggleVeh();if(e.code=='Space'&&started&&!ME.veh&&ME.ground)ME.vy=6.5;if(/^(Space|Arrow)/.test(e.code))e.preventDefault()});
+addEventListener('keyup',e=>{KEY[e.code]=0});addEventListener('blur',()=>{for(const k in KEY)KEY[k]=0;lmb=rmb=false});
+R.domElement.addEventListener('click',()=>{if(started&&!locked)R.domElement.requestPointerLock()});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===R.domElement});
+addEventListener('mousemove',e=>{if(!locked)return;ME.yaw-=e.movementX*.0022;ME.pitch=Math.max(-1.45,Math.min(1.4,ME.pitch-e.movementY*.0022))});
+addEventListener('mousedown',e=>{if(!locked)return;if(e.button===0){lmb=true;if(ME.veh&&VE[ME.veh].type=='ex')exDig()}if(e.button===2){rmb=true;if(ME.veh&&VE[ME.veh].type=='ex')exDump()}});
+addEventListener('mouseup',e=>{if(e.button===0)lmb=false;if(e.button===2)rmb=false});addEventListener('contextmenu',e=>e.preventDefault());
+// ---------------- networking ----------------
+const FBC={apiKey:'AIzaSyBdowNb1N2LY0ODCI9AofnLyOBg9MMJgts',authDomain:'lift-plan-7d64b.firebaseapp.com',databaseURL:'https://lift-plan-7d64b-default-rtdb.asia-southeast1.firebasedatabase.app',projectId:'lift-plan-7d64b',appId:'1:808351490467:web:cf23aa8e9c888df5807a16'};
+let db=null,uid='me',SITE=null,started=false,netT=0;const OTH={};
+const fbReady=(async()=>{if(!window.firebase)return null;try{firebase.initializeApp(FBC);const c=await firebase.auth().signInAnonymously();uid=c.user.uid;db=firebase.database();return db}catch(e){console.warn(e);return null}})();
+const myName=()=>($('name').value||'').trim().slice(0,20)||'Operator';
+try{$('name').value=localStorage.getItem('liftName')||''}catch(e){}
+function op(o){for(const k in o)if(typeof o[k]=='number')o[k]=Math.round(o[k]*1000)/1000;if(SITE)SITE.child('ops').push(o).catch(()=>{});else applyOp(o)}
+function truckAdd(v){const t=VE.tr;if(SITE)SITE.child('tl').transaction(c=>Math.max(0,(c||0)+v)).catch(()=>{});else t.load=Math.max(0,t.load+v)}
+async function begin(mode){try{localStorage.setItem('liftName',myName())}catch(e){}
+ if(mode!=='solo'){const d=await fbReady;if(!d){$('msg').textContent='Could not reach the server. Try Play solo.';return}
+  let code=($('code').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(mode==='host'){code=Array.from({length:4},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');await d.ref('sites/'+code+'/meta').set({by:myName(),at:firebase.database.ServerValue.TIMESTAMP})}
+  else{if(code.length<4){$('msg').textContent='Type the 4-letter site code first.';return}const m=await d.ref('sites/'+code).get();if(!m.exists()){$('msg').textContent='No site '+code+'. Check the code.';return}
+   const pl=m.child('pl').val()||{};if(Object.keys(pl).filter(k=>k!==uid).length>=4){$('msg').textContent='Site '+code+' already has 4 operators.';return}}
+  SITE=d.ref('sites/'+code);SITE.code=code;const me=SITE.child('pl/'+uid);me.onDisconnect().remove();
+  SITE.child('ops').on('child_added',s=>applyOp(s.val()));
+  SITE.child('tl').on('value',s=>{VE.tr.load=s.val()||0});
+  SITE.child('veh').on('value',s=>{const all=s.val()||{};for(const id in VE){const v=VE[id],n=all[id];if(!n)continue;v.o=n.o||null;if(v.o!==uid){v.nx=n.x;v.nz=n.z;v.nyaw=n.yaw;v.ly=n.ly||0;v.bd=n.bd||0;v.bl=n.bl||0;v.tip=n.tp||0;v.aimN=n.ax!=null?{x:n.ax,z:n.az}:null}}});
+  SITE.child('pl').on('value',s=>{const all=s.val()||{};for(const k in OTH)if(!all[k]||k===uid){S.remove(OTH[k].g);delete OTH[k]}for(const k in all){if(k===uid)continue;if(!OTH[k])OTH[k]={g:avatar(all[k].n||'Mate')};OTH[k].d=all[k]}plist()})}
+ $('menu').hidden=true;$('hud').hidden=false;started=true;R.domElement.requestPointerLock();t0=performance.now();
+ toast(SITE?'Site code '+SITE.code+'. Tell your mates.':'Solo site. Grab a machine with E.',3500)}
+$('solo').onclick=()=>begin('solo');$('host').onclick=()=>begin('host');$('join').onclick=()=>begin('join');
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter')begin('join')});
+function plist(){if(!SITE){$('plist').hidden=true;return}$('plist').hidden=false;const names=[myName()+' (you)',...Object.values(OTH).map(o=>o.d&&o.d.n||'Mate')];$('plist').textContent='Site '+SITE.code+' · '+names.join(', ')}
+// ---------------- machines: get in/out ----------------
+function lookVeh(){let best=null,bd=4.5;for(const id in VE){const v=VE[id],d=Math.hypot(v.x-ME.x,v.z-ME.z);if(d<bd){bd=d;best=v}}return best}
+async function toggleVeh(){if(ME.veh){const v=VE[ME.veh];ME.yaw=v.yaw+v.ly;ME.x=v.x+Math.cos(v.yaw)*2.8;ME.z=v.z-Math.sin(v.yaw)*2.8;ME.y=hAt(ME.x,ME.z);ME.veh=null;v.spd=0;v.tip=0;v.bd=0;
+  if(SITE){SITE.child('veh/'+v.id).update({o:null,tp:0,bd:0}).catch(()=>{})}v.o=null;return}
+ const v=lookVeh();if(!v){toast('Walk up to a machine and press E.',1500);return}
+ if(v.o&&v.o!==uid){toast('Someone is already in the '+v.name.toLowerCase()+'.',1600);return}
+ if(SITE){const r=await SITE.child('veh/'+v.id+'/o').transaction(c=>c&&c!==uid?undefined:uid);if(!r.committed){toast('Someone beat you to it.',1500);return}SITE.child('veh/'+v.id+'/o').onDisconnect().remove()}
+ v.o=uid;ME.veh=v.id;v.ly=ME.yaw-v.yaw;ME.pitch=-.15;toast(v.name+'. '+({ex:'Left click digs, right click dumps.',tr:'Hold F to tip.',dz:'Hold left click for blade down. Q / Z blade height.',ro:'Roll the pad.'})[v.type],2500)}
+// ---------------- excavator ----------------
+let bucket=0,exCool=0;const EXCAP=1.2;
+function exAim(v){const sx=v.x+Math.sin(v.yaw)*.0,sz=v.z,ey=cam.position.y,dir=new THREE.Vector3();cam.getWorldDirection(dir);
+ for(let s=2;s<=11;s+=.2){const px=cam.position.x+dir.x*s,py=ey+dir.y*s,pz=cam.position.z+dir.z*s;if(py<=hAt(px,pz)){const d=Math.hypot(px-v.x,pz-v.z);if(d<2.8||d>9.5)return null;return{x:px,z:pz}}}return null}
+function exDig(){const v=VE.ex;if(exCool>0||!v.aim)return;if(bucket>=EXCAP-.01){toast('Bucket is full. Right click to dump.',1200);return}const a=Math.min(.6,EXCAP-bucket);op({t:'c',x:v.aim.x,z:v.aim.z,r:1.3,v:-a});bucket+=a;exCool=.55}
+function exDump(){const v=VE.ex;if(exCool>0||bucket<=0)return;const t=VE.tr,bx=t.x-Math.sin(t.yaw)*1.2,bz=t.z-Math.cos(t.yaw)*1.2,aim=v.aim||{x:v.x+Math.sin(v.yaw+v.ly)*5,z:v.z+Math.cos(v.yaw+v.ly)*5};
+ if(Math.hypot(aim.x-bx,aim.z-bz)<3.2&&t.load<12){truckAdd(bucket);toast('Loaded the truck: '+(t.load+bucket).toFixed(1)+' m³',900)}else op({t:'c',x:aim.x,z:aim.z,r:1.7,v:bucket});bucket=0;exCool=.55}
+// ---------------- loop ----------------
+let last=performance.now(),t0=0,opT=0,stT=0,done=false;const tmpV=new THREE.Vector3();
+function toast(s,ms){const t=$('toast');t.textContent=s;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',ms||2000)}
+function drive(v,dt){const th=(KEY.KeyW?1:0)-(KEY.KeyS?1:0),st=(KEY.KeyA?1:0)-(KEY.KeyD?1:0),tracked=v.type=='ex'||v.type=='dz';
+ v.spd+=(th*v.max*1.4-v.spd*(th?0.4:2.2))*dt;v.spd=Math.max(-v.max*.6,Math.min(v.max,v.spd));
+ const yd=tracked?st*.9*dt:st*v.spd*.13*dt;v.yaw+=yd;v.ly-=yd;
+ const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw),ah=hAt(v.x+fx*2*Math.sign(v.spd||1),v.z+fz*2*Math.sign(v.spd||1))-hAt(v.x,v.z);if(Math.abs(ah)/2>.75)v.spd*=.5;
+ v.x=Math.max(-HALF+3,Math.min(HALF-3,v.x+fx*v.spd*dt));v.z=Math.max(-HALF+3,Math.min(HALF-3,v.z+fz*v.spd*dt))}
+function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/1000);last=t;
+ for(const h of window.__turb||[])h.rotation.z+=dt*.6;
+ if(started){
+  exCool-=dt;opT-=dt;
+  if(ME.veh){const v=VE[ME.veh];drive(v,dt);v.ly=ME.yaw-v.yaw;
+   if(v.type=='dz'){v.bd=lmb?1:0;if(KEY.KeyQ)v.bl=Math.min(.6,v.bl+.25*dt);if(KEY.KeyZ)v.bl=Math.max(-.4,v.bl-.25*dt);if(v.bd&&Math.abs(v.spd)>.3&&opT<=0){opT=.15;op({t:'l',x:v.x,z:v.z,y:v.yaw,h:hAt(v.x,v.z)+v.bl})}}
+   if(v.type=='ro'&&Math.abs(v.spd)>.3&&opT<=0){opT=.25;op({t:'r',x:v.x+Math.sin(v.yaw)*1.6,z:v.z+Math.cos(v.yaw)*1.6})}
+   if(v.type=='tr'){v.tip=(KEY.KeyF||lmb)?Math.min(1,v.tip+dt*.6):Math.max(0,v.tip-dt*.8);if(v.tip>.7&&v.load>0&&opT<=0){opT=.35;const a=Math.min(v.load,1.5);op({t:'c',x:v.x-Math.sin(v.yaw)*6.2,z:v.z-Math.cos(v.yaw)*6.2,r:2.4,v:a});truckAdd(-a)}}}
+  else{const sp=(KEY.ShiftLeft||KEY.ShiftRight)?8:4.5,f=(KEY.KeyW?1:0)-(KEY.KeyS?1:0),s=(KEY.KeyD?1:0)-(KEY.KeyA?1:0),fx=Math.sin(ME.yaw),fz=Math.cos(ME.yaw);
+   ME.x=Math.max(-HALF+1,Math.min(HALF-1,ME.x+(fx*f-fz*s)*sp*dt));ME.z=Math.max(-HALF+1,Math.min(HALF-1,ME.z+(fz*f+fx*s)*sp*dt));
+   ME.vy-=20*dt;ME.y+=ME.vy*dt;const g=hAt(ME.x,ME.z);ME.ground=ME.y<=g+.01;if(ME.y<g){ME.y=g;ME.vy=0}}
+  // others' machines
+  for(const id in VE){const v=VE[id];if(v.o!==uid&&v.nx!=null){const k=Math.min(1,dt*8);v.x+=(v.nx-v.x)*k;v.z+=(v.nz-v.z)*k;let dy=v.nyaw-v.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));v.yaw+=dy*k}}
+  // network
+  netT-=dt;if(SITE&&netT<=0){netT=.1;SITE.child('pl/'+uid).set({n:myName(),x:+ME.x.toFixed(2),y:+ME.y.toFixed(2),z:+ME.z.toFixed(2),yaw:+ME.yaw.toFixed(3),v:ME.veh||''}).catch(()=>{});
+   if(ME.veh){const v=VE[ME.veh];SITE.child('veh/'+v.id).set({o:uid,x:+v.x.toFixed(2),z:+v.z.toFixed(2),yaw:+v.yaw.toFixed(3),ly:+v.ly.toFixed(3),bd:v.bd,bl:+v.bl.toFixed(2),tp:+v.tip.toFixed(2),ax:v.aim?+v.aim.x.toFixed(2):null,az:v.aim?+v.aim.z.toFixed(2):null}).catch(()=>{})}}
+  for(const k in OTH){const o=OTH[k],d=o.d;if(!d)continue;o.g.visible=!d.v;const kk=Math.min(1,dt*8);o.g.position.x+=(d.x-o.g.position.x)*kk;o.g.position.z+=(d.z-o.g.position.z)*kk;o.g.position.y=hAt(o.g.position.x,o.g.position.z);o.g.rotation.y=d.yaw}
+ }
+ if(dirty)rebuild();
+ for(const id in VE){const v=VE[id];poseVeh(v);
+  if(v.type=='ex'){const P=v.parts;P.up.rotation.y=v.ly;P.fill.visible=(v.o===uid?bucket:.0)>0||(v.o&&v.o!==uid);
+   const piv=new THREE.Vector3(.0,1.5,1.4).applyEuler(new THREE.Euler(0,v.ly,0)).applyEuler(v.mesh.rotation).add(v.mesh.position);
+   let tx,tz;const a=v.o===uid?v.aim:v.aimN;if(a){tx=a.x;tz=a.z}else{tx=v.x+Math.sin(v.yaw+v.ly)*6;tz=v.z+Math.cos(v.yaw+v.ly)*6}
+   const tip=new THREE.Vector3(tx,hAt(tx,tz)+.5,tz),mid=piv.clone().lerp(tip,.55);mid.y=Math.max(piv.y,tip.y)+2.6;
+   for(const[m,p0,p1]of[[P.boom,piv,mid],[P.stick,mid,tip]]){m.position.copy(p0).lerp(p1,.5);m.scale.z=p0.distanceTo(p1);m.lookAt(p1)}P.bk.position.copy(tip);P.bk.rotation.y=v.yaw+v.ly}
+  if(v.type=='tr'){v.parts.tray.rotation.x=v.tip*.75;v.parts.heap.scale.y=Math.max(.01,Math.min(1.1,v.load/11));v.parts.heap.position.y=.2+.5*Math.min(1.1,v.load/11)}
+  if(v.type=='dz')v.parts.blade.position.y=.55+(v.bd?-.15:.35)+v.bl}
+ // camera
+ if(ME.veh){const v=VE[ME.veh];const s=new THREE.Vector3(...v.seat);if(v.type=='ex')s.applyEuler(new THREE.Euler(0,v.ly,0));s.applyEuler(v.mesh.rotation).add(v.mesh.position);cam.position.copy(s);
+  if(v.type=='ex')v.aim=exAim(v)}
+ else cam.position.set(ME.x,ME.y+1.65,ME.z);
+ cam.rotation.set(ME.pitch,ME.yaw+Math.PI,0);
+ if(started){stT-=dt;if(stT<=0){stT=.4;hud()}}
+ R.render(S,cam)}
+function hud(){let lv=0,rl=0,n=0;for(let z=-PAD;z<=PAD;z++)for(let x=-PAD;x<=PAD;x++){const i=gi(x+HALF,z+HALF);n++;if(Math.abs(H[i]-DES)<=TOL){lv++;if(CMP[i])rl++}}
+ const pl=Math.round(lv/n*100),pr=Math.round(rl/n*100),mins=((performance.now()-t0)/60000);
+ $('goal').innerHTML='<b>Crane pad 18 × 18 m</b><br>Design RL '+DES.toFixed(1)+' m, ±'+(TOL*1000)+' mm<br>Level '+pl+'%<div class="bar"><i style="width:'+pl+'%"></i></div>Level and rolled '+pr+'%<div class="bar"><i style="width:'+pr+'%;background:#ffd400"></i></div>'+mins.toFixed(1)+' min on site';
+ let info,tip;const gps=(X,Z)=>{const d=hAt(X,Z)-DES;return Math.abs(d)<=TOL?'<b>on grade</b>':d>0?'cut <b>'+(d*1000|0)+' mm</b>':'fill <b>'+(-d*1000|0)+' mm</b>'};
+ if(ME.veh){const v=VE[ME.veh],sp=Math.abs(v.spd*3.6).toFixed(0)+' km/h';
+  if(v.type=='ex'){info='<b>Excavator</b> · '+sp+'<br>Bucket '+bucket.toFixed(1)+' / '+EXCAP+' m³<br>GPS at bucket: '+(v.aim?gps(v.aim.x,v.aim.z):'out of reach');tip='Aim at the ground 3 to 9 m out. Left click digs, right click dumps. Aim at the truck tray to load it. E gets out.'}
+  else if(v.type=='tr'){info='<b>Dump truck</b> · '+sp+'<br>Load '+v.load.toFixed(1)+' / 12 m³<br>GPS here: '+gps(v.x,v.z);tip='Hold F to tip behind you. Park beside the excavator to get loaded. E gets out.'}
+  else if(v.type=='dz'){const bx=v.x+Math.sin(v.yaw)*2.6,bz=v.z+Math.cos(v.yaw)*2.6;info='<b>Dozer</b> · '+sp+'<br>Blade '+(v.bd?'<b>DOWN</b>':'up')+' · height '+(v.bl>=0?'+':'')+v.bl.toFixed(2)+' m<br>GPS at blade: '+gps(bx,bz);tip='Hold left click to push. The blade cuts to your track level plus the blade height and fills hollows with what it carries.'}
+  else{info='<b>Roller</b> · '+sp+'<br>GPS here: '+gps(v.x,v.z);tip='Roll the pad once it is level. Rolling smooths a little too.'}}
+ else{const v=lookVeh();info='<b>On foot</b><br>GPS here: '+gps(ME.x,ME.z);tip=v?'Press E to get in the '+v.name.toLowerCase()+(v.o&&v.o!==uid?' (taken)':'')+'.':'Walk to a machine. Pegs and string line mark the pad.'}
+ if(!locked)tip='Click the game to grab the mouse. '+tip;
+ $('info').innerHTML=info;$('tip').textContent=tip;
+ if(!done&&pr>=95){done=true;toast('Hardstand passed in '+mins.toFixed(1)+' min. The 650 can set up.',8000)}}
+rebuild();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

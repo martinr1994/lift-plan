@@ -54,6 +54,7 @@ main{max-width:1150px;margin:0 auto;padding:16px}
 .tag{font-size:11px;padding:2px 7px;border-radius:10px;color:#111;font-weight:700;white-space:nowrap}
 .ticks{display:flex;gap:4px}
 .tk{width:26px;height:26px;border-radius:5px;border:1px solid var(--line);background:#1a1610;display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--mut);cursor:pointer;padding:0}
+.tk.na{opacity:.35;cursor:default}
 .tk.y{background:var(--ok);color:#0d1a0c;border-color:var(--ok)}
 .tk.mine{outline:2px solid var(--gold);outline-offset:1px}
 .chev{color:var(--mut);width:14px}
@@ -348,7 +349,8 @@ function tagHtml(t){if(t.role==='a')return '<span class="tag" style="background:
 function tgTxt(tg){return tg?Object.entries(tg).map(([k,v])=>v+' '+k[0].toUpperCase()+k.slice(1)).join(', '):''}
 function taskHtml(t){
   const ow=owners(t),ms=G.members;
-  const ticks=ow.map(s=>`<button class="tk${isDone(t,s)?' y':''}${s===ME?' mine':''}" title="${esc(ms[s].name)}" data-tk="${s}">${isDone(t,s)?'✓':esc((ms[s].name||'?')[0].toUpperCase())}</button>`).join('');
+  const slots=t.role==='a'?members().map(m=>m.slot):ow;
+  const ticks=slots.map(s=>!ow.includes(s)?`<span class="tk na" title="${esc(ms[s].name)}: ${t.m==='p'?'members only':'F2P only'}">–</span>`:`<button class="tk${isDone(t,s)?' y':''}${s===ME?' mine':''}" title="${esc(ms[s].name)}" data-tk="${s}">${isDone(t,s)?'✓':esc((ms[s].name||'?')[0].toUpperCase())}</button>`).join('');
   const isOpen=open.has(t.id);
   let body='';
   if(isOpen){

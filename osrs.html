@@ -37,6 +37,10 @@ main{max-width:1150px;margin:0 auto;padding:16px}
 .bar i{display:block;height:100%;background:var(--gold)}
 .m small{color:var(--mut);font-size:12px}
 .m .ed{position:absolute;top:6px;right:6px;padding:1px 7px;font-size:12px}
+.mb{font-size:10px;font-weight:800;padding:1px 6px;border-radius:9px;margin-left:4px;vertical-align:1px}
+.mb.p2p{background:#e8c25a;color:#2a1d00;border-color:#e8c25a}.mb.f2p{background:#6c7a86;color:#fff;border-color:#6c7a86}
+.mo{font-size:10px;font-weight:800;color:#e8c25a;border:1px solid #6b5520;border-radius:8px;padding:0 5px}
+#swapmsg{background:#2a2218;border-left:3px solid var(--gold);padding:7px 10px;margin-bottom:10px;border-radius:4px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .tabs button.on{background:var(--gold);color:#1b160e;border-color:var(--gold)}
 .filt{margin-left:auto}
@@ -102,7 +106,7 @@ main{max-width:1150px;margin:0 auto;padding:16px}
   </section>
 
   <section id="app" hidden>
-    <div class="mem" id="mem"></div>
+    <div class="mem" id="mem"></div><div id="swapmsg" hidden></div>
     <div class="tabs" id="tabs"></div>
     <div id="list"></div>
   </section>
@@ -154,6 +158,19 @@ const T=[
 ['s1r4a',0,'quest',4,'Ernest the Chicken','Ernest the Chicken',null,'Quest point and quick.'],
 ['s1r4b',0,'unlock',4,'Beginner clues','Clue scroll (beginner)',null,'Thieve men/kill goblins for beginner clues.'],
 ['s1r4c',0,'quest',4,'Client of Kourend','Client of Kourend',null,'Two XP lamps and opens Kourend.'],
+['s1f1',0,'quest','a','Romeo & Juliet','Romeo & Juliet',null,'Quick quest point.'],
+['s1f2',0,'quest','a','Imp Catcher','Imp Catcher',null,'875 Magic XP and an amulet of accuracy.'],
+['s1f3',0,'quest','a','Goblin Diplomacy','Goblin Diplomacy',null,'Gold bar + 200 Crafting XP.'],
+['s1f4',0,'quest','a','Pirate\'s Treasure','Pirate\'s Treasure',null,'One-small-favour-free quest point and gold.'],
+['s1f5',0,'quest','a','Prince Ali Rescue','Prince Ali Rescue',null,'Free Al Kharid toll gate.'],
+['s1f6',0,'quest','a','Demon Slayer','Demon Slayer',null,'Silverlight: great against demons.'],
+['s1f7',0,'quest','a','Black Knights\' Fortress','Black Knights\' Fortress',null,'Needs 12 QP. Bring an iron chainbody + bronze med helm.'],
+['s1f8',0,'quest','a','Shield of Arrav','Shield of Arrav',null,'Needs two players in different gangs: perfect for the group.'],
+['s1f9',0,'quest','a','Below Ice Mountain','Below Ice Mountain',null,'Needs 16 QP. Unlocks Ruins of Camdozaal.'],
+['s1f10',0,'unlock','a','Stronghold of Security','Stronghold of Security',null,'10,000 coins and fancy/fighting boots. Do it as a group.'],
+['s1f11',0,'skill',0,'Supplier skills (F2P)','Mining',{woodcutting:40,mining:40,smithing:30},'Bank logs and ore for the group. Bronze/iron bars for everyone\'s gear.','f'],
+['s1f12',0,'skill',1,'Fishing + Cooking for the group (F2P)','Fishing',{fishing:40,cooking:40},'Farming is members only, so the F2P Farmer keeps everyone fed: trout/salmon at Barbarian Village.','f'],
+['s1f13',0,'skill',3,'Big bones from hill giants (F2P)','Hill Giant',{prayer:31},'Slayer is members only. Hill giants drop big bones and giant keys for Obor.','f'],
 // ---- Stage 2
 ['s2q1',1,'quest','a','Fairy Tale I – Growing Pains','Fairy Tale I - Growing Pains',null,'Needed to start Fairy Tale II.'],
 ['s2q2',1,'quest','a','Fairy Tale II (fairy rings)','Fairy Tale II - Cure a Queen',null,'You only need to start it to use fairy rings. Get a dramen staff (Lost City).'],
@@ -182,6 +199,12 @@ const T=[
 ['s2r4c',1,'diary',4,'Ardougne easy diary','Ardougne Diary',null,'Ardougne cloak teleport to the monastery.'],
 ['s2r4d',1,'quest',4,'Tears of Guthix','Tears of Guthix',null,'Weekly minigame: XP in your lowest skill for the whole group.'],
 ['s2r4e',1,'quest',4,'Merlin\'s Crystal + Holy Grail','Holy Grail',null,'Needed for Barrows gloves (King\'s Ransom later).'],
+['s2f1',1,'skill','a','34 Prayer – Incredible Reflexes (F2P)','Incredible Reflexes',{prayer:34},'Protection prayers are members only. This is the best F2P combat prayer set.','f'],
+['s2f2',1,'skill',0,'Supplier skills (F2P)','Smithing',{woodcutting:60,mining:55,smithing:55,crafting:40},'Mithril/adamant gear for the group. Mining Guild at 60 Mining.','f'],
+['s2f3',1,'skill',1,'Swordfish for the group (F2P)','Raw swordfish',{fishing:50,cooking:45},'Best F2P food. Harpoon at Karamja/Musa Point.','f'],
+['s2f4',1,'boss',3,'Moss giants + Bryophyta keys (F2P)','Moss giant',null,'Mossy keys for Bryophyta. Varrock Sewers.','f'],
+['s2f5',1,'quest','a','The Corsair Curse','The Corsair Curse',null,'Corsair Cove and its dungeon.'],
+['s2f6',1,'quest','a','Misthalin Mystery','Misthalin Mystery',null,'Crafting XP, ruby.'],
 // ---- Stage 3
 ['s3q1',2,'quest','a','Recipe for Disaster – Barrows gloves','Barrows gloves',null,'Best-in-slot gloves for a long time. Needs 175 QP total.'],
 ['s3q2',2,'quest','a','Monkey Madness I','Monkey Madness I',null,'Dragon scimitar and big combat XP.'],
@@ -204,6 +227,9 @@ const T=[
 ['s3r4a',2,'diary',4,'Medium diaries (Ardougne, Falador, Varrock)','Achievement Diary',null,'Big runs, teleports and free stuff for the group.'],
 ['s3r4b',2,'skill',4,'Runecraft for the group','Runecraft',{runecrafting:44},'Nature runes for alching; lava runes later.'],
 ['s3r4c',2,'unlock',4,'Medium & hard clues','Clue scroll (hard)',null,'Use the clue stash in the PoH.'],
+['s3f1',2,'skill',0,'Rune armour for the group (F2P)','Rune platebody',{smithing:85,mining:85},'F2P best armour. Runite ore in the Wilderness and Lava Maze (careful).','f'],
+['s3f2',2,'unlock',2,'F2P best-in-slot gear','Green d\'hide body',{ranged:70,magic:55},'Rune, green d\'hide, maple/yew bows, strength amulet.','f'],
+['s3f3',2,'skill','a','70 melee / Ranged (F2P)','Combat training',{attack:70,strength:70,defence:70,ranged:70},'Hill giants, moss giants, Bryophyta and Obor.','f'],
 // ---- Stage 4
 ['s4q1',3,'quest','a','Monkey Madness II','Monkey Madness II',null,'Heavy ballista and Kruk\'s dungeon.'],
 ['s4q2',3,'quest','a','Dragon Slayer II','Dragon Slayer II',null,'Unlocks Vorkath.'],
@@ -219,9 +245,11 @@ const T=[
 ['s4r3a',3,'skill',3,'Slayer 87+ (Duradel)','Duradel',{slayer:87},'Kraken, Cerberus, Abyssal demons.'],
 ['s4r4a',3,'quest',4,'Quest point cape','Quest point cape',null,'All quests done.'],
 ['s4r4b',3,'diary',4,'Hard diaries (Ardougne, Falador, Western)','Achievement Diary',null,'Ardougne cloak 3, Falador shield 3, Western banner.'],
-['s4r4c',3,'unlock',4,'Elite clues','Clue scroll (elite)',null,'Rewards for the whole crew.']
+['s4r4c',3,'unlock',4,'Elite clues','Clue scroll (elite)',null,'Rewards for the whole crew.'],
+['s4f1',3,'unlock','a','Go members','Members',null,'When you get membership, click your F2P badge to switch to P2P and the list changes for you.','f']
 ];
-const TASKS=T.map(r=>({id:r[0],st:r[1],ty:r[2],role:r[3],title:r[4],page:r[5],tg:r[6],tip:r[7]}));
+const P2P_ONLY=new Set('s1q6 s1q7 s1q8 s1q10 s1q11 s1q12 s1r0c s1r1a s1r1b s1r3a s1r4c s2q1 s2q2 s2q3 s2q4 s2q5 s2q7 s2q8 s2q9 s2q10 s2q11 s2s2 s2b1 s2r0a s2r0b s2r1a s2r1b s2r3a s2r3b s2r4a s2r4b s2r4c s2r4d s2r4e s3q1 s3q2 s3q3 s3q4 s3q5 s3q6 s3q7 s3b1 s3s1 s3r0a s3r0b s3r0c s3r1a s3r1b s3r2a s3r2b s3r3a s3r3b s3r4a s3r4c s4q1 s4q2 s4q3 s4q4 s4q5 s4b1 s4r0a s4r1a s4r2a s4r2b s4r3a s4r4a s4r4b'.split(' '));
+const TASKS=T.map(r=>({id:r[0],st:r[1],ty:r[2],role:r[3],title:r[4],page:r[5],tg:r[6],tip:r[7],m:r[8]||(P2P_ONLY.has(r[0])?'p':'b')}));
 
 let FB=null,gref=null,G=null,ME=null,CODE=null,stage=+localStorage.getItem('osrs_stage')||0,filt=localStorage.getItem('osrs_filt')||'all';
 const open=new Set();
@@ -230,7 +258,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const fbReady=(async()=>{try{firebase.initializeApp(FBC);await firebase.auth().signInAnonymously();FB=firebase.database();return FB}catch(e){console.warn(e);return null}})();
 
 // ---------- setup
-$('cnames').innerHTML=ROLES.map((r,i)=>`<label>Player ${i+1} – <span style="color:${r.c}">${r.n}</span></label><input id="cn${i}" maxlength="20" placeholder="Name or RSN">`).join('');
+$('cnames').innerHTML=ROLES.map((r,i)=>`<label>Player ${i+1} – <span style="color:${r.c}">${r.n}</span></label><div class="row" style="flex-wrap:nowrap"><input id="cn${i}" maxlength="20" placeholder="Name or RSN" style="flex:1"><select id="cp${i}" style="width:auto"><option value="1">P2P</option><option value="0">F2P</option></select></div>`).join('');
 function mkCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ';let s='';for(let i=0;i<5;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
 $('create').onclick=async()=>{
   $('cerr').textContent='';
@@ -238,7 +266,7 @@ $('create').onclick=async()=>{
   if(!names[0]){$('cerr').textContent='Put at least your own name in Player 1.';return}
   if(!await fbReady){$('cerr').textContent='Could not reach the server.';return}
   let code;for(let k=0;k<6;k++){code=mkCode();const s=await FB.ref('groups/'+code+'/name').once('value');if(!s.exists())break}
-  const members={};names.forEach((n,i)=>members[i]={name:n||('Player '+(i+1)),rsn:'',role:i});
+  const members={};names.forEach((n,i)=>members[i]={name:n||('Player '+(i+1)),rsn:'',role:i,p2p:$('cp'+i).value==='1'});
   await FB.ref('groups/'+code).set({name:$('cname').value.trim()||'Ironclad Crew',created:Date.now(),members});
   enter(code,0);
 };
@@ -266,16 +294,19 @@ async function enter(code,slot){
 
 // ---------- logic
 const members=()=>Object.entries(G.members||{}).map(([i,m])=>({...m,slot:+i}));
+const isP2P=m=>m.p2p!==false;
+const canDo=(m,t)=>t.m==='b'||(t.m==='p')===isP2P(m);
 function owners(t){
   const ms=members();
-  if(t.role==='a')return ms.map(m=>m.slot);
+  if(t.role==='a')return ms.filter(m=>canDo(m,t)).map(m=>m.slot);
   const ov=G.assign&&G.assign[t.id];
-  if(ov!=null&&G.members[ov])return[+ov];
-  const m=ms.find(m=>+m.role===t.role);
-  return[m?m.slot:(ms[t.role]?t.role:ms[0].slot)];
+  if(ov!=null&&G.members[ov]&&canDo(G.members[ov],t))return[+ov];
+  const m=ms.find(m=>+m.role===t.role)||ms[t.role]||ms[0];
+  return m&&canDo(m,t)?[m.slot]:[];
 }
+const visible=t=>owners(t).length>0;
 const isDone=(t,s)=>!!(G.done&&G.done[t.id]&&G.done[t.id][s]);
-const allDone=t=>owners(t).every(s=>isDone(t,s));
+const allDone=t=>visible(t)&&owners(t).every(s=>isDone(t,s));
 function progress(slot){let n=0,d=0;for(const t of TASKS){if(owners(t).includes(slot)){n++;if(isDone(t,slot))d++}}return n?Math.round(100*d/n):0}
 function tick(t,s,on){
   const p=gref.child('done/'+t.id+'/'+s);
@@ -295,21 +326,24 @@ function render(){
   const ms=members();
   $('mem').innerHTML=ms.map(m=>{const r=ROLES[m.role]||ROLES[0];const p=progress(m.slot);
     return `<div class="m${m.slot===ME?' me':''}"><button class="ed" data-ed="${m.slot}">edit</button><b>${esc(m.name)}${m.slot===ME?' (you)':''}</b>
-    <span class="role" style="color:${r.c}">${r.n}</span><div class="bar"><i style="width:${p}%"></i></div><small>${p}% of their tasks${m.rsn?' · '+esc(m.rsn):''}${m.statsAt?' · stats '+new Date(m.statsAt).toLocaleDateString():''}</small></div>`}).join('');
+    <span class="role" style="color:${r.c}">${r.n}</span> <button class="mb ${isP2P(m)?'p2p':'f2p'}" data-mb="${m.slot}" title="Click to switch F2P / P2P">${isP2P(m)?'P2P':'F2P'}</button><div class="bar"><i style="width:${p}%"></i></div><small>${p}% of their tasks${m.rsn?' · '+esc(m.rsn):''}${m.statsAt?' · stats '+new Date(m.statsAt).toLocaleDateString():''}</small></div>`}).join('');
   $('mem').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>editMember(+b.dataset.ed));
+  $('mem').querySelectorAll('[data-mb]').forEach(b=>b.onclick=()=>{const i=+b.dataset.mb,m=G.members[i];
+    const to=!isP2P(m);if(confirmSwap(m,to))gref.child('members/'+i+'/p2p').set(to)});
   $('tabs').innerHTML=STAGES.map((s,i)=>`<button data-st="${i}" class="${i===stage?'on':''}">${s.split(' – ')[0]}<small style="opacity:.7"> ${stageDone(i)}</small></button>`).join('')+
    `<button data-st="9" class="${stage===9?'on':''}">Activity</button><select class="filt" id="filt"><option value="all">All tasks</option><option value="mine">My tasks</option><option value="todo">Not done yet</option></select>`;
   $('tabs').querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{stage=+b.dataset.st;localStorage.setItem('osrs_stage',stage);render()});
   $('filt').value=filt;$('filt').onchange=e=>{filt=e.target.value;localStorage.setItem('osrs_filt',filt);render()};
   if(stage===9){renderLog();return}
-  let ts=TASKS.filter(t=>t.st===stage);
+  let ts=TASKS.filter(t=>t.st===stage&&visible(t));
   if(filt==='mine')ts=ts.filter(t=>owners(t).includes(ME));
   if(filt==='todo')ts=ts.filter(t=>!allDone(t));
   const L=$('list');
   L.innerHTML=`<p class="stagehead"><b style="color:var(--gold2)">${STAGES[stage]}</b> — ${STAGE_TXT[stage]}</p>`+ts.map(taskHtml).join('')+(ts.length?'':'<p style="color:var(--mut)">Nothing here.</p>');
   ts.forEach(wireTask);
 }
-function stageDone(i){const ts=TASKS.filter(t=>t.st===i);return ts.filter(allDone).length+'/'+ts.length}
+function confirmSwap(m,to){const el=$('swapmsg');el.textContent=`${m.name} is now ${to?'P2P (members)':'F2P (free)'}: their task list has changed.`;el.hidden=false;clearTimeout(confirmSwap.t);confirmSwap.t=setTimeout(()=>el.hidden=true,4000);return true}
+function stageDone(i){const ts=TASKS.filter(t=>t.st===i&&visible(t));return ts.filter(allDone).length+'/'+ts.length}
 function tagHtml(t){if(t.role==='a')return '<span class="tag" style="background:var(--all)">Everyone</span>';const r=ROLES[t.role];return `<span class="tag" style="background:${r.c}">${r.n}</span>`}
 function tgTxt(tg){return tg?Object.entries(tg).map(([k,v])=>v+' '+k[0].toUpperCase()+k.slice(1)).join(', '):''}
 function taskHtml(t){
@@ -318,7 +352,7 @@ function taskHtml(t){
   const isOpen=open.has(t.id);
   let body='';
   if(isOpen){
-    const assign=t.role==='a'?'':`Assigned to <select data-as>${members().map(m=>`<option value="${m.slot}"${m.slot===ow[0]?' selected':''}>${esc(m.name)}</option>`).join('')}</select>`;
+    const assign=t.role==='a'?'':`Assigned to <select data-as>${members().filter(m=>canDo(m,t)).map(m=>`<option value="${m.slot}"${m.slot===ow[0]?' selected':''}>${esc(m.name)}</option>`).join('')}</select>`;
     const note=(G.notes&&G.notes[t.id])||'';
     body=`<div class="tb"><div class="meta">${tagHtml(t)} ${assign} ${t.tg?'Target: <b style="color:var(--txt)">'+tgTxt(t.tg)+'</b>':''}
       <a href="${WIKI}/w/${encodeURIComponent(t.page.replace(/ /g,'_'))}" target="_blank" rel="noopener">Open on the wiki ↗</a></div>
@@ -327,7 +361,7 @@ function taskHtml(t){
       <div class="guide" data-gd style="margin-top:10px">Loading the guide from the OSRS Wiki…</div></div>`;
   }
   return `<div class="task${allDone(t)?' done':''}" id="t_${t.id}"><div class="th" data-hd><span class="chev">${isOpen?'▾':'▸'}</span><span class="ty">${t.ty}</span>
-   <span class="tt">${esc(t.title)}${t.tg?'<em>'+tgTxt(t.tg)+'</em>':''}</span>${t.role==='a'?'':tagHtml(t)}<span class="ticks">${ticks}</span></div>${body}</div>`;
+   <span class="tt">${esc(t.title)}${t.tg?'<em>'+tgTxt(t.tg)+'</em>':''}</span>${t.m==='p'?'<span class="mo" title="Members only">P2P</span>':''}${t.role==='a'?'':tagHtml(t)}<span class="ticks">${ticks}</span></div>${body}</div>`;
 }
 document.addEventListener('click',e=>{const c=e.target.closest('.gmc');if(c)c.remove()});
 function wireTask(t){
@@ -406,13 +440,14 @@ function editMember(slot){
    <label>Name</label><input id="en" maxlength="20" value="${esc(m.name)}" style="width:100%">
    <label style="display:block;margin-top:8px">RuneScape name (for stats)</label><input id="er" maxlength="12" value="${esc(m.rsn||'')}" style="width:100%">
    <label style="display:block;margin-top:8px">Role</label><select id="ero" style="width:100%">${ROLES.map((r,i)=>`<option value="${i}"${i==m.role?' selected':''}>${r.n}</option>`).join('')}</select>
+   <label style="display:block;margin-top:8px">Membership</label><select id="emb" style="width:100%"><option value="1"${isP2P(m)?' selected':''}>P2P (members)</option><option value="0"${isP2P(m)?'':' selected'}>F2P (free to play)</option></select>
    <p style="color:var(--mut);font-size:13px" id="erd">${ROLES[m.role].d}</p>
    <div class="row"><button class="pri" id="esave">Save</button><button id="estats">Pull stats</button><button id="eclose">Close</button><span id="emsg" style="color:var(--mut)"></span></div>
    <div class="stats" id="estatlist" style="margin-top:10px">${m.stats?statsHtml(m.stats):''}</div>`;
   $('modal').hidden=false;
   $('ero').onchange=()=>$('erd').textContent=ROLES[+$('ero').value].d;
   $('eclose').onclick=()=>$('modal').hidden=true;
-  $('esave').onclick=async()=>{await gref.child('members/'+slot).update({name:$('en').value.trim()||m.name,rsn:$('er').value.trim(),role:+$('ero').value});$('modal').hidden=true};
+  $('esave').onclick=async()=>{await gref.child('members/'+slot).update({name:$('en').value.trim()||m.name,rsn:$('er').value.trim(),role:+$('ero').value,p2p:$('emb').value==='1'});$('modal').hidden=true};
   $('estats').onclick=async()=>{
     const rsn=$('er').value.trim();if(!rsn){$('emsg').textContent='Type the RuneScape name first.';return}
     $('emsg').textContent='Fetching…';

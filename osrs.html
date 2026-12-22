@@ -64,6 +64,7 @@ main{max-width:1150px;margin:0 auto;padding:16px}
 .guide td,.guide th{border:1px solid #cdbf9c;padding:3px 6px;vertical-align:top}
 .guide th{background:#e6d9b8}
 .guide h2,.guide h3{color:#4a3210;border-bottom:1px solid #cdbf9c;padding-bottom:2px}
+.gmap{margin-bottom:10px}.gmap iframe{display:block;width:100%;height:300px;border:1px solid #cdbf9c;border-radius:6px;margin-top:4px}
 .guide .gsrc{font-size:12px;color:#555;border-top:1px solid #cdbf9c;margin-top:12px;padding-top:6px}
 .log{font-size:13px;color:var(--mut)}
 .log div{padding:3px 0;border-bottom:1px solid #2a241b}
@@ -385,6 +386,15 @@ function cleanWiki(html){
       const ss=n.getAttribute('srcset');if(ss)n.setAttribute('srcset',ss.split(',').map(p=>{const q=p.trim().split(/\s+/);q[0]=absU(q[0]);return q.join(' ')}).join(', '));
       n.loading='lazy';n.referrerPolicy='no-referrer';}
   });
+  let first=null;
+  root.querySelectorAll('a.mw-kartographer-maplink,a[data-mw-kartographer]').forEach(a=>{
+    const lat=parseInt(a.dataset.lat),lon=parseInt(a.dataset.lon);if(isNaN(lat)||isNaN(lon))return;
+    const mid=Math.max(0,parseInt(a.dataset.mapid)||0),pl=parseInt(a.dataset.plane)||0;
+    const u=`https://maps.runescape.wiki/osrs/#3/${mid}/${pl}/${lon}/${lat}`;
+    a.setAttribute('href',u);a.target='_blank';a.rel='noopener';if(!first)first=u;});
+  if(first){const w=doc.createElement('div');w.className='gmap';
+    w.innerHTML='<b>Start location</b> <a target="_blank" rel="noopener">open the full map ↗</a><iframe loading="lazy" referrerpolicy="no-referrer" title="Start location map"></iframe>';
+    w.querySelector('a').href=first;w.querySelector('iframe').src=first;root.insertBefore(w,root.firstChild)}
   const f=document.createDocumentFragment();while(root.firstChild)f.appendChild(document.adoptNode(root.firstChild));return f;
 }
 

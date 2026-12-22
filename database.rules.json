@@ -31,6 +31,12 @@
         ".read": "auth != null",
         ".write": "auth != null && $code.length <= 8"
       }
+    },
+    "groups": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && $code.length <= 8"
+      }
     }
   }
 }

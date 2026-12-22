@@ -64,7 +64,7 @@ main{max-width:1150px;margin:0 auto;padding:16px}
 .guide td,.guide th{border:1px solid #cdbf9c;padding:3px 6px;vertical-align:top}
 .guide th{background:#e6d9b8}
 .guide h2,.guide h3{color:#4a3210;border-bottom:1px solid #cdbf9c;padding-bottom:2px}
-.gmap{margin-bottom:10px}.gmap iframe{display:block;width:100%;height:300px;border:1px solid #cdbf9c;border-radius:6px;margin-top:4px}
+.gmap{margin-bottom:10px}.gmw{position:relative}.gmc{position:absolute;inset:0;display:grid;place-items:end center;padding-bottom:8px;cursor:pointer;color:#fff;font-size:12px;text-shadow:0 0 3px #000}.gmap iframe{display:block;width:100%;height:300px;border:1px solid #cdbf9c;border-radius:6px;margin-top:4px}
 .guide .gsrc{font-size:12px;color:#555;border-top:1px solid #cdbf9c;margin-top:12px;padding-top:6px}
 .log{font-size:13px;color:var(--mut)}
 .log div{padding:3px 0;border-bottom:1px solid #2a241b}
@@ -329,6 +329,7 @@ function taskHtml(t){
   return `<div class="task${allDone(t)?' done':''}" id="t_${t.id}"><div class="th" data-hd><span class="chev">${isOpen?'▾':'▸'}</span><span class="ty">${t.ty}</span>
    <span class="tt">${esc(t.title)}${t.tg?'<em>'+tgTxt(t.tg)+'</em>':''}</span>${t.role==='a'?'':tagHtml(t)}<span class="ticks">${ticks}</span></div>${body}</div>`;
 }
+document.addEventListener('click',e=>{const c=e.target.closest('.gmc');if(c)c.remove()});
 function wireTask(t){
   const el=$('t_'+t.id);
   el.querySelector('[data-hd]').onclick=e=>{if(e.target.closest('[data-tk]'))return;open.has(t.id)?open.delete(t.id):open.add(t.id);render()};
@@ -393,7 +394,7 @@ function cleanWiki(html){
     const u=`https://maps.runescape.wiki/osrs/#3/${mid}/${pl}/${lon}/${lat}`;
     a.setAttribute('href',u);a.target='_blank';a.rel='noopener';if(!first)first=u;});
   if(first){const w=doc.createElement('div');w.className='gmap';
-    w.innerHTML='<b>Start location</b> <a target="_blank" rel="noopener">open the full map ↗</a><iframe loading="lazy" referrerpolicy="no-referrer" title="Start location map"></iframe>';
+    w.innerHTML='<b>Start location</b> <a target="_blank" rel="noopener">open the full map ↗</a><div class="gmw"><iframe loading="lazy" referrerpolicy="no-referrer" title="Start location map"></iframe><div class="gmc">Click to use the map</div></div>';
     w.querySelector('a').href=first;w.querySelector('iframe').src=first;root.insertBefore(w,root.firstChild)}
   const f=document.createDocumentFragment();while(root.firstChild)f.appendChild(document.adoptNode(root.firstChild));return f;
 }

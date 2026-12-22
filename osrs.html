@@ -78,6 +78,17 @@ main{max-width:1150px;margin:0 auto;padding:16px}
 .modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:9}
 .modal .card{width:min(560px,94vw);max-height:90vh;overflow:auto}
 .err{color:#ff8a7a}
+.qbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.qbar .seg button.on{background:var(--gold);color:#1b160e;border-color:var(--gold)}
+.qtrain{color:var(--gold2);font-size:13px;padding:4px 12px 6px 46px;opacity:.85}
+.qn{color:var(--mut);font-size:12px;width:30px;text-align:right;flex:none}
+.qp{color:var(--mut);font-size:12px;white-space:nowrap}
+.task.next{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+.task.step .tt{font-weight:400;font-style:italic}
+.qinfo{background:#f4ecd8;color:#222;border-radius:7px;padding:8px 12px;font-size:14px;margin-bottom:8px}
+.qinfo a{color:#7a4a0a}.qinfo img{max-width:100%;height:auto}.qinfo ul{margin:4px 0;padding-left:20px}
+.tips h3{color:var(--gold2);margin:18px 0 6px}.tips h3:first-child{margin-top:0}
+.tips ul{margin:0;padding-left:20px}.tips li{margin:4px 0}.tips b{color:var(--gold2)}
 @media(max-width:820px){.mem{grid-template-columns:repeat(2,1fr)}.th .ty{display:none}}
 </style>
 </head>
@@ -332,10 +343,12 @@ function render(){
   $('mem').querySelectorAll('[data-mb]').forEach(b=>b.onclick=()=>{const i=+b.dataset.mb,m=G.members[i];
     const to=!isP2P(m);if(confirmSwap(m,to))gref.child('members/'+i+'/p2p').set(to)});
   $('tabs').innerHTML=STAGES.map((s,i)=>`<button data-st="${i}" class="${i===stage?'on':''}">${s.split(' – ')[0]}<small style="opacity:.7"> ${stageDone(i)}</small></button>`).join('')+
-   `<button data-st="9" class="${stage===9?'on':''}">Activity</button><select class="filt" id="filt"><option value="all">All tasks</option><option value="mine">My tasks</option><option value="todo">Not done yet</option></select>`;
+   `<button data-st="7" class="${stage===7?'on':''}">Quest order</button><button data-st="8" class="${stage===8?'on':''}">Iron tips</button><button data-st="9" class="${stage===9?'on':''}">Activity</button><select class="filt" id="filt"><option value="all">All tasks</option><option value="mine">My tasks</option><option value="todo">Not done yet</option></select>`;
   $('tabs').querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{stage=+b.dataset.st;localStorage.setItem('osrs_stage',stage);render()});
   $('filt').value=filt;$('filt').onchange=e=>{filt=e.target.value;localStorage.setItem('osrs_filt',filt);render()};
   if(stage===9){renderLog();return}
+  if(stage===7){renderQuests();return}
+  if(stage===8){renderTips();return}
   let ts=TASKS.filter(t=>t.st===stage&&visible(t));
   if(filt==='mine')ts=ts.filter(t=>owners(t).includes(ME));
   if(filt==='todo')ts=ts.filter(t=>!allDone(t));
@@ -380,7 +393,7 @@ function renderLog(){
   const ms=G.members||{};
   const items=Object.values(G.log||{}).sort((a,b)=>b.at-a.at).slice(0,80);
   $('list').innerHTML='<div class="card log"><h3 style="margin-top:0;color:var(--gold2)">Activity</h3>'+(items.map(l=>{const t=TASKS.find(x=>x.id===l.t);
-    return `<div>${new Date(l.at).toLocaleString()} — <b style="color:var(--txt)">${esc((ms[l.who]||{}).name)}</b> finished ${esc(t?t.title:l.t)}${l.by!==l.who?' (ticked by '+esc((ms[l.by]||{}).name)+')':''}</div>`}).join('')||'Nothing ticked yet.')+'</div>';
+    return `<div>${new Date(l.at).toLocaleString()} — <b style="color:var(--txt)">${esc((ms[l.who]||{}).name)}</b> finished ${esc(t?t.title:(l.n||l.t))}${l.by!==l.who?' (ticked by '+esc((ms[l.by]||{}).name)+')':''}</div>`}).join('')||'Nothing ticked yet.')+'</div>';
 }
 
 // ---------- wiki guide
@@ -476,6 +489,128 @@ function autoTick(slot,st){
   for(const t of TASKS){if(!t.tg||!owners(t).includes(slot)||isDone(t,slot))continue;
     if(Object.entries(t.tg).every(([k,v])=>(st[k]||1)>=v)){tick(t,slot,true);n++}}
   return n;
+}
+
+// ---------- optimal quest order (live from the OSRS Wiki, Ironman versions)
+const QO={p:{page:'Optimal quest guide/Ironman',lab:'P2P (members)'},f:{page:'Optimal quest guide/Free-to-play/Ironman',lab:'F2P (free)'}};
+let qv=localStorage.getItem('osrs_qv')||'',qhide=localStorage.getItem('osrs_qhide')==='1';
+const qopen=new Set(),qdata={},qload={};
+const qkey=s=>s.replace(/[.#$\[\]\/]/g,'_').slice(0,120);
+async function getQO(v){
+  if(qdata[v])return qdata[v];
+  if(!qload[v])qload[v]=(async()=>{
+    let html=sessionStorage.getItem('qo_'+v);
+    if(!html){html=await wikiParse(QO[v].page);try{sessionStorage.setItem('qo_'+v,html)}catch(e){}}
+    const doc=new DOMParser().parseFromString('<div>'+html+'</div>','text/html');
+    const tb=doc.querySelector('table.oqg-table');if(!tb)throw new Error('quest table not found');
+    const rows=[];
+    tb.querySelectorAll('tr').forEach(tr=>{
+      const td=tr.querySelectorAll(':scope>td'),th=tr.querySelectorAll(':scope>th');
+      if(!tr.dataset.rowid&&!td.length&&th.length===1){const tx=th[0].textContent.trim().replace(/\s+/g,' ');if(tx)rows.push({train:true,title:tx});return}
+      if(!tr.dataset.rowid||td.length<5)return;
+      const a=td[0].querySelector('a');const title=td[0].textContent.trim().replace(/\s+/g,' ');
+      const page=a?decodeURIComponent((a.getAttribute('href')||'').replace(/^\/w\//,'').split('#')[0]).replace(/_/g,' '):title;
+      const qg=td[1].querySelector('a');
+      const qp=parseInt(td[3].textContent)||0,tqp=parseInt(td[4].textContent)||0;
+      rows.push({k:qkey(tr.dataset.rowid),title,page,qg:!!qg,qp,tqp,lv:td[2].innerHTML,info:td[5]?td[5].innerHTML:'',extra:td[6]?td[6].innerHTML:'',xh:(tb.querySelectorAll('th')[6]||{}).textContent||'',quest:qp>0||!!qg});
+    });
+    qdata[v]=rows;return rows;
+  })();
+  try{return await qload[v]}catch(e){delete qload[v];throw e}
+}
+function qOwners(v){return members().filter(m=>v==='f'||isP2P(m)).map(m=>m.slot)}
+function qTaskDone(r,s){return TASKS.some(t=>t.ty==='quest'&&t.page===r.page&&isDone(t,s))}
+function qIsDone(v,r,s){return !!(G.qo&&G.qo[r.k]&&G.qo[r.k][s])||(r.quest&&qTaskDone(r,s))}
+function qTick(v,r,s,on){
+  const p=gref.child('qo/'+r.k+'/'+s);
+  if(on){p.set(Date.now());gref.child('log').push({at:Date.now(),by:ME,who:s,t:'qo',n:r.title})}else p.remove();
+}
+function cleanFrag(html){const d=document.createElement('div');d.appendChild(cleanWiki(html));return d.innerHTML}
+async function renderQuests(){
+  const me=G.members[ME];if(!qv)qv=me&&!isP2P(me)?'f':'p';
+  const L=$('list');
+  const head=`<p class="stagehead"><b style="color:var(--gold2)">Optimal quest order – Ironman</b> — the wiki's best order for iron accounts. It has the iron-only steps (what to gather and bring, since you can't buy it). Tick quests as you finish them. Quests ticked on the stage tabs count here too.</p>
+   <div class="qbar"><span class="seg">${['f','p'].map(v=>`<button data-qv="${v}" class="${qv===v?'on':''}">${QO[v].lab}</button>`).join(' ')}</span>
+   <label style="font-size:13px;color:var(--mut)"><input type="checkbox" id="qhide"${qhide?' checked':''}> Hide what I've done</label>
+   <button id="qnext">Jump to my next</button><span id="qstat" style="color:var(--mut);font-size:13px"></span></div>`;
+  let rows;
+  if(!qdata[qv]){L.innerHTML=head+'<p style="color:var(--mut)">Loading the quest order from the OSRS Wiki…</p>';wireQbar();
+    try{await getQO(qv)}catch(e){L.innerHTML=head+`<p class="err">Couldn't load the quest order (${esc(e.message)}). <a href="${WIKI}/w/${encodeURIComponent(QO[qv].page.replace(/ /g,'_'))}" target="_blank" rel="noopener">Open it on the wiki</a>.</p>`;wireQbar();return}
+    if(stage!==7)return}
+  rows=qdata[qv];
+  const ow=qOwners(qv),ms=G.members;
+  const meIn=ow.includes(ME);
+  const nextI=meIn?rows.findIndex(r=>!r.train&&!qIsDone(qv,r,ME)):-1;
+  const mineDone=meIn?rows.filter(r=>r.quest&&qIsDone(qv,r,ME)).length:0,qn=rows.filter(r=>r.quest).length;
+  let html='',num=0;
+  rows.forEach((r,i)=>{
+    if(r.train){if(!(qhide&&meIn&&i<nextI))html+=`<div class="qtrain">⚒ ${esc(r.title)}</div>`;return}
+    num++;
+    if(qhide&&meIn&&qIsDone(qv,r,ME))return;
+    const isOpen=qopen.has(qv+r.k),id='q_'+qv+'_'+i;
+    const ticks=members().map(m=>!ow.includes(m.slot)?`<span class="tk na" title="${esc(m.name)}: members only">–</span>`:
+      `<button class="tk${qIsDone(qv,r,m.slot)?' y':''}${m.slot===ME?' mine':''}" title="${esc(m.name)}" data-qt="${m.slot}">${qIsDone(qv,r,m.slot)?'✓':esc((m.name||'?')[0].toUpperCase())}</button>`).join('');
+    const all=ow.length&&ow.every(s=>qIsDone(qv,r,s));
+    let body='';
+    if(isOpen){
+      body=`<div class="tb"><div class="meta">${r.qp?'Quest points: <b style="color:var(--txt)">'+r.qp+'</b> (total '+r.tqp+')':'Not a quest: a step to do at this point'}
+        <a href="${WIKI}/w/${encodeURIComponent(r.page.replace(/ /g,'_'))}" target="_blank" rel="noopener">Open on the wiki ↗</a></div>
+        ${r.lv.trim()?`<div class="qinfo"><b>Levels after this:</b> ${cleanFrag(r.lv)}</div>`:''}
+        ${r.info.trim()?`<div class="qinfo"><b>Ironman steps</b>${cleanFrag(r.info)}</div>`:''}
+        ${r.extra.trim()?`<div class="qinfo"><b>${esc(r.xh.trim()||'More')}</b><div>${cleanFrag(r.extra)}</div></div>`:''}
+        ${r.quest?'<div class="guide" data-gd data-qpage="'+esc(r.page)+'">Loading the quick guide from the OSRS Wiki…</div>':''}</div>`;
+    }
+    html+=`<div class="task${all?' done':''}${i===nextI?' next':''}${r.quest?'':' step'}" id="${id}" data-qi="${i}"><div class="th" data-hd><span class="chev">${isOpen?'▾':'▸'}</span><span class="qn">${num}</span>
+      <span class="tt">${esc(r.title)}${i===nextI?' <em style="color:var(--gold2)">← you\'re up to here</em>':''}</span>${r.qp?`<span class="qp">${r.tqp} QP</span>`:''}<span class="ticks">${ticks}</span></div>${body}</div>`;
+  });
+  L.innerHTML=head+html+`<p class="gsrc" style="color:var(--mut);font-size:12px">Order and steps: <a href="${WIKI}/w/${encodeURIComponent(QO[qv].page.replace(/ /g,'_'))}" target="_blank" rel="noopener">${esc(QO[qv].page)} – Old School RuneScape Wiki</a>, licensed <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a>.</p>`;
+  $('qstat').textContent=meIn?`You: ${mineDone}/${qn} quests`:`${QO[qv].lab}: you're on F2P, so this list is for the members in your group`;
+  wireQbar();
+  L.querySelectorAll('[data-qi]').forEach(el=>{
+    const r=rows[+el.dataset.qi];
+    el.querySelector('[data-hd]').onclick=e=>{if(e.target.closest('[data-qt]'))return;const k=qv+r.k;qopen.has(k)?qopen.delete(k):qopen.add(k);render()};
+    el.querySelectorAll('[data-qt]').forEach(b=>b.onclick=e=>{e.stopPropagation();const s=+b.dataset.qt;qTick(qv,r,s,!qIsDone(qv,r,s))});
+    const gd=el.querySelector('[data-gd]');
+    if(gd){const o=oldGuides[el.id];if(o){gd.replaceWith(o.el);o.el.scrollTop=o.top}else loadGuide({page:r.page,ty:'quest'},gd)}
+    delete oldGuides[el.id];
+  });
+}
+function wireQbar(){
+  document.querySelectorAll('[data-qv]').forEach(b=>b.onclick=()=>{qv=b.dataset.qv;localStorage.setItem('osrs_qv',qv);render()});
+  const h=$('qhide');if(h)h.onchange=()=>{qhide=h.checked;localStorage.setItem('osrs_qhide',qhide?'1':'0');render()};
+  const n=$('qnext');if(n)n.onclick=()=>{const el=document.querySelector('.task.next');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})};
+}
+
+// ---------- ironman tips
+const TIPS=[
+ ['Everyone, from day one',[
+  '<b>Follow the quest order tab.</b> Early quests give XP and unlocks you can\'t buy, and the iron version tells you what to grab on the way.',
+  '<b>Pick up and keep useful stuff</b> (feathers, seeds, runes, herbs, bones), but bank space runs out fast. Sort with tag tabs and drop junk.',
+  '<b>Do the Stronghold of Security</b> early: it gives 10,000 coins plus boots, which is a lot for a new iron.',
+  '<b>Get Graceful</b> from Rooftop Agility marks. Lighter gear means less running out of energy.',
+  '<b>Never risk what you can\'t replace.</b> Don\'t take your best gear into the Wilderness, and learn how death and the gravestone work before bossing.',
+  '<b>Use Wise Old Man</b> (Pull stats on your player card) so the tracker ticks skill goals for you.']],
+ ['Things to set up early',[
+  '<b>Farming runs:</b> herbs are the only real Herblore supply for an iron. Plant every time you log in. Farming contracts in Hosidius give seeds.',
+  '<b>Birdhouse runs</b> on Fossil Island (after Bone Voyage): free Hunter XP and bird nests full of seeds.',
+  '<b>Kingdom of Miscellania</b> (after Throne of Miscellania): pays out logs, herbs or fish while you\'re offline.',
+  '<b>Daily buys:</b> Bert\'s sand in Yanille (after The Hand in the Sand) and Zaff\'s battlestaves in Varrock (Varrock Diary).',
+  '<b>Weekly:</b> Tears of Guthix gives XP in your lowest skill.',
+  '<b>Travel:</b> fairy rings (start Fairy Tale II), spirit trees and the Ardougne cloak save hours.']],
+ ['Group ironman',[
+  '<b>Split the skills by role</b> (see each player\'s card). Two people grinding the same gathering skill wastes time.',
+  '<b>Use group storage</b> for shared supplies, and leave notes on tasks saying who\'s bringing what.',
+  '<b>Feed the Herblore player</b> herbs and secondaries. Potions for everyone come from one person.',
+  '<b>Boss together</b> once you can. Group members share loot, so team kills speed up the whole group.',
+  '<b>Talk before using rare drops.</b> One upgrade on the right player helps the group more than spreading it thin.']],
+ ['If you\'re on free to play',[
+  '<b>Do all the F2P quests</b> in the F2P order, leaving Dragon Slayer I till last. It needs much higher stats.',
+  '<b>Money:</b> shops are your only market, so sell spare items to shops for coins and buy runes and feathers from shops.',
+  '<b>Fishing and cooking</b> your own food is the main way to stay supplied.',
+  '<b>Plan for members:</b> stockpile logs, ores and bars now. They carry over if you go P2P.']]];
+function renderTips(){
+  $('list').innerHTML='<div class="card tips">'+TIPS.map(([h,l])=>`<h3>${h}</h3><ul>${l.map(x=>'<li>'+x+'</li>').join('')}</ul>`).join('')+
+   `<p style="color:var(--mut);font-size:12px;margin-bottom:0">General tips, not an official guide. Check details on the <a href="${WIKI}/w/Ironman_Mode" target="_blank" rel="noopener">OSRS Wiki – Ironman Mode</a>.</p></div>`;
 }
 
 // ---------- resume
